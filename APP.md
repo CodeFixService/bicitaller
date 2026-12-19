@@ -140,3 +140,6 @@
 
 ## 🧩 G195 (núcleo 4.00) módulos = derechos de uso
 Fichas en cfx_modulos_registro (bloque G195 al final de instalar.sql: cfx_modulos_fichas(lista, premium) + cfx_modulos_app lee el registro). Módulo nuevo → agregarlo a esa lista (llega APAGADO al precio general). Acceso SOLO con cfx_modulo_de. Precios/ofertas/cupones/regalos: CM → Control → 🧩 Módulos. (en supabase/schema.sql → node supabase/generar.mjs) ⭐ Premium de fábrica: presupuesto, aviso_lista, garantias (14 fichas).
+
+## 🗂️ G207 (3.110 · bd 2.97, núcleo 4.08)
+- Más del taller agrupado por categoría (taller.js: CFX_MENU.montar { categorias: true, nombres: { negocio: 'Tu taller' } }); GRUPO queda como respaldo. Cliente sin cambio. Prueba: SaaS/pruebas/g207.js.
