@@ -16,7 +16,7 @@ create or replace function public.admin_email() returns text
 language sql immutable as $$ select 'juanjosuecastilloloyola@gmail.com'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '2.97'::text $$;
+language sql immutable as $$ select '2.98'::text $$;
 
 -- Teléfono normalizado (solo números; celulares chilenos con 56 adelante).
 create or replace function public.tel_norm(t text) returns text
@@ -7184,6 +7184,7 @@ language sql immutable as $$
            {"k":"atraer","nombre":"Atraer clientes","ico":"megafono","emoji":"📣","detalle":"Promos, redes, reseñas y contenido"},
            {"k":"operacion","nombre":"Agenda y operación","ico":"calendario","emoji":"📅","detalle":"Reservas, esperas, accesos y visitas"},
            {"k":"analisis","nombre":"Números y reportes","ico":"grafico","emoji":"📊","detalle":"Estadísticas, ganancias y análisis"},
+           {"k":"inteligencia","nombre":"Inteligencia","ico":"chispa","emoji":"🧠","detalle":"Asistente que entiende lo que escribes, dictas o fotografías"},
            {"k":"plan","nombre":"Tu plan","ico":"estrella","emoji":"⭐","detalle":"Plan, módulos e invitaciones"},
            {"k":"otros","nombre":"Más herramientas","ico":"apps","emoji":"🧩","detalle":"Lo demás"}]'::jsonb
 $$;
@@ -7199,6 +7200,7 @@ language sql immutable as $$
     when p_clave in ('promos', 'campanas', 'redes', 'agenda_redes', 'estudio', 'resenas', 'portafolio', 'destacar', 'medicion') then 'atraer'
     when p_clave in ('espera', 'antifalta', 'calendario', 'acceso', 'domicilio', 'avisame', 'reservas') then 'operacion'
     when p_clave in ('analisis', 'estadisticas', 'ganancias') then 'analisis'
+    when p_clave in ('ia') then 'inteligencia'  -- G208 🧠
     else 'otros' end
 $$;
 -- La que manda: la que puso Josué en la ficha (si existe esa categoría) o la de fábrica.
@@ -7461,6 +7463,8 @@ language sql immutable as $$
          -- G164 b: 📱 equipos extra (no es un módulo de la app: se vende por cantidad, 'equipos_N'; núcleo sql/equipos.sql).
          -- G188: 🔀 otro negocio con el mismo correo (Barbería: barbería + spa). Plan y módulos se comparten; se vende aparte (no entra en el pack '*').
          ('otro_negocio', '🔀 Barbería + Spa', 'Abre tu spa (o tu barbería) con el mismo correo: tu Premium y TODOS tus módulos sirven para los dos, sin pagarlos dos veces.'),
+         -- G208 🧠 Asistente IA (las 5 apps con negocios; núcleo ia.js = CFX_IA): corre en el teléfono, sin servicios de pago.
+         ('ia', '🧠 Asistente IA', 'Escribe, dicta o saca una foto (cuaderno de fiados, boleta, patente): entiende qué quieres, te lleva a la opción y llena los datos. Corre en tu teléfono.'),
          ('equipos', '📱 Equipos extra', 'Más celulares, tablets o computadores conectados a la vez con cada cuenta de tu negocio.')
 $$;
 
@@ -13982,7 +13986,7 @@ language sql security definer set search_path = '' as $$
   from public.cfx_giftcards g where g.id = p_id
 $$;
 revoke all on function public.cfx_giftcards_yo_app(), public.cfx_giftcards_modulo_app(uuid), public.cfx_giftcards_vendida_app(uuid, text) from public, anon, authenticated;
-do $$ begin perform public.cfx_modulos_fichas(array['presupuesto', 'aviso_lista', 'mantencion', 'stock', 'certificadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'plan_mant', 'resenas', 'promos', 'estudio', 'suscripciones', 'puntos', 'cierre_caja', 'contador', 'giftcards'], array['presupuesto', 'aviso_lista', 'garantias']); end $$;  -- G205 b: + 🧮 contador · G205 d: + 🎁 giftcards (llegan APAGADOS)
+do $$ begin perform public.cfx_modulos_fichas(array['presupuesto', 'aviso_lista', 'mantencion', 'stock', 'certificadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'plan_mant', 'resenas', 'promos', 'estudio', 'suscripciones', 'puntos', 'cierre_caja', 'contador', 'giftcards', 'ia'], array['presupuesto', 'aviso_lista', 'garantias']); end $$;  -- G205 b: + 🧮 contador · G205 d: + 🎁 giftcards · G208: + 🧠 ia (llegan APAGADOS)
 -- G198 #20 💵 Caja universal (núcleo sql/caja.sql): lo cobrado en la Caja del taller en el rango (cuándo se anotó).
 create or replace function public.cfx_caja_efectivo_app(p_neg uuid, p_desde timestamptz, p_hasta timestamptz) returns jsonb
 language sql stable security definer set search_path = '' as $$
