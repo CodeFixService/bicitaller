@@ -152,3 +152,6 @@ Fichas en cfx_modulos_registro (bloque G195 al final de instalar.sql: cfx_modulo
 
 ## ⛓️ G209 dominio + módulos universales (3.113 · bd 3.00 (servidor 2.4 sin cambio), núcleo 4.11)
 - Módulos núcleo (APAGADOS): 📦 encargos · 🛡️ garantías migradas al núcleo (tabla vieja con migrada) · 📋 ficha en la orden · 📏 tallas · 📅 arriendos · 💬 ofertas: Más (data-m ofertas) · t/ #ofertasCli (usadas publicadas, ref usada:<12 del token>) · u/ con el módulo la oferta queda con plazo (sin él, WhatsApp como antes). PENDIENTE (COLA): certificadas, pasaporte y tradein al núcleo. Detalle: SaaS/CADENA.md. Prueba: SaaS/pruebas/g209p1…p6.
+
+## ⛓️ G210 🚀 lanzamiento de módulos uno a uno (3.114 · bd 3.01, núcleo 4.12)
+- gancho cfx_modulos_plan_app() en schema.sql → generar.mjs (FREE pasaporte, reseñas, contador · PREMIOS presupuesto, aviso_lista, garantías) + cfx_modulo_usado_app (mantención, stock, plan_mant, puntos, certificadas, promos, domicilio) · pop-up 🚀 al lanzar (núcleo lanzamientos.sql + ayuda.js). Lo lanza Josué en CM → 🧩 Módulos → 🚀 Lanzamientos. Detalle: SaaS/docs/CADENA-G210.md.

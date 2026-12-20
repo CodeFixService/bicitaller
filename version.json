@@ -1,6 +1,6 @@
 {
-  "version": "3.113",
-  "bd": "3.00",
+  "version": "3.114",
+  "bd": "3.01",
   "funcion": "2.4",
-  "notas": "🌐 Tu dominio propio se conecta solo. Módulos nuevos: 📦 Encargos con abono, 📋 Ficha técnica, 📏 Guía de tallas, 📅 Arriendo de bicis y 💬 Ofertas de clientes. Garantías ahora del núcleo (nada se pierde). Toca Actualizar base."
+  "notas": "🚀 Novedades: cuando llegue un módulo nuevo lo verás en un aviso dentro de la app (máx. 3 veces, con «No mostrar más»). Lo que ya usas sigue igual. Toca Actualizar base."
 }
