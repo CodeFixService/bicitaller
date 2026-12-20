@@ -1211,8 +1211,8 @@ begin
     'domicilio', case when r.domicilio is not null then jsonb_build_object('direccion', r.domicilio ->> 'direccion', 'comuna', r.domicilio ->> 'comuna',
       'ref', r.domicilio ->> 'ref', 'camino_at', r.domicilio ->> 'camino_at') end,
     -- G59h 🛡️ garantía de esta orden (link /g/), si el taller tiene el módulo.
-    'garantia', (select jsonb_build_object('token', g.token, 'hasta', g.hasta, 'cubre', g.cubre, 'reclamo', g.reclamo) from public.garantias g
-      where g.reserva_id = r.id and public.cfx_modulo_de('garantias', c.owner_id)),
+    'garantia', (select jsonb_build_object('token', g.token, 'hasta', g.hasta, 'cubre', g.cubre, 'reclamo', g.reclamo) from public.cfx_garantias g  -- G209 d: núcleo
+      where g.negocio = c.id and g.ref_tipo = 'reserva' and g.ref_id = r.id::text and public.cfx_modulo_de('garantias', c.owner_id)),
     -- G59i 🔁 descuento del plan en esta orden y el plan del cliente (por teléfono), si el taller tiene el módulo.
     'plan_desc', r.plan_desc,
     'plan', (select jsonb_build_object('nombre', j ->> 'plan_nombre', 'hasta', j -> 'hasta', 'vigente', j -> 'vigente', 'quedan', j -> 'quedan', 'visitas', j -> 'visitas', 'descuento', j -> 'descuento')
@@ -1391,7 +1391,7 @@ begin
     'stock_bajo', (select count(*) from public.repuestos where taller_id = tid and stock <= minimo and minimo > 0),  -- G59d 📦
     'domicilio_hoy', (select count(*) from public.reservas where taller_id = tid and fecha = hoy and domicilio is not null
       and estado not in ('rechazada', 'expirada', 'cancelada', 'no_asistio', 'completada')),  -- G59g 🚐
-    'garantia_reclamos', (select count(*) from public.garantias where taller_id = tid and reclamo = 'abierto'),  -- G59h 🛡️
+    'garantia_reclamos', (select count(*) from public.cfx_garantias where negocio = tid and reclamo = 'abierto'),  -- G59h 🛡️ · G209 d: núcleo
     'planes_vencen', (select count(*) from public.plan_socios where taller_id = tid and activa and hasta between hoy - 7 and hoy + 5),  -- G59i 🔁
     'por_devolver', (select count(*) from public.reservas where taller_id = tid and abono_estado = 'devolver'));
 end $$;
@@ -3943,6 +3943,8 @@ grant execute on function public.taller_domicilio_config(jsonb), public.taller_d
 -- =====================================================================
 -- G59h 🧩 🛡️ Garantías: del trabajo, de los repuestos o de la bici (usada vendida), con vencimiento.
 -- El cliente la ve en su link (/g/?t=token, también desde /r/) y la "usa" (reclamo) → el taller la ve en Hoy y la resuelve.
+-- G209 d: los datos viven ahora en el núcleo (public.cfx_garantias). Esta tabla queda (nada se pierde) y estas funciones se redefinen
+--   más abajo (después del bloque del núcleo, "G209 d 🛡️ Garantías al núcleo") para leer y escribir en cfx_garantias.
 -- =====================================================================
 create table if not exists public.garantias (
   id          uuid primary key default gen_random_uuid(),
@@ -14062,11 +14064,15 @@ begin
 end $$;
 
 -- Pública: ficha de un PRODUCTO en la página del local (solo ref_tipo 'producto'; sin el módulo = null).
+--   p_ref null → {refs: [claves de productos que tienen ficha]} (la tienda muestra "📋 Ficha técnica" solo en esos).
 create or replace function public.cfx_ficha_publica(p_llave text, p_ref text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare n uuid := public._cfx_loc_llave(p_llave); f public.cfx_fichas; cs jsonb;
 begin
   if n is null or not public._cfx_loc_mod('ficha', n) then return null; end if;
+  if p_ref is null then
+    return jsonb_build_object('refs', (select coalesce(jsonb_agg(ref_id), '[]') from (select ref_id from public.cfx_fichas where negocio = n and ref_tipo = 'producto' and datos <> '{}' limit 2000) x));
+  end if;
   select * into f from public.cfx_fichas where negocio = n and ref_tipo = 'producto' and ref_id = left(coalesce(p_ref, ''), 64);
   if f.id is null then return null; end if;
   cs := coalesce((select campos from public.cfx_fichas_cfg where negocio = n), '[]'::jsonb);
@@ -14912,6 +14918,153 @@ language sql stable security definer set search_path = '' as $$ select nullif(tr
 revoke all on function public.cfx_encargos_yo_app(), public.cfx_encargos_modulo_app(uuid), public.cfx_encargos_caja_app(uuid, int, text, text),
   public.cfx_encargos_proveedores_app(uuid), public.cfx_encargos_llave_app(text), public.cfx_encargos_nombre_app(uuid) from public, anon, authenticated;
 
+-- ---------- G209 d 🛡️ Garantías al núcleo (cfx_garantias) · 📋 ficha · 📏 tallas: ganchos de BiciTaller ----------
+-- Módulo de un taller = el del dueño (cfx_modulo_de con owner_id). Quién llama / llave / nombre: los ganchos de encargos (los usa _cfx_loc_*).
+create or replace function public.cfx_local_modulo_app(p_clave text, p_negocio uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select public.cfx_modulo_de(p_clave, t.owner_id) from public.talleres t where t.id = p_negocio), false)
+$$;
+-- Reclamo del cliente → aviso a todo el taller (como antes) · respuesta → aviso al cliente con su link /g/.
+create or replace function public.cfx_garantias_reclamo_app(p_id uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare g public.cfx_garantias;
+begin
+  select * into g from public.cfx_garantias where id = p_id;
+  if g.id is null then return false; end if;
+  perform public.avisar_taller(g.negocio, '🛡️ Usaron una garantía', coalesce(nullif(g.nombre, ''), 'Un cliente') || ' · ' || g.que || ' · ' || g.reclamo_nota, '/taller/#mas/garantias');
+  return true;
+end $$;
+create or replace function public.cfx_garantias_aviso_app(p_id uuid, p_estado text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare g public.cfx_garantias; t public.talleres;
+begin
+  select * into g from public.cfx_garantias where id = p_id;
+  if g.id is null or g.cliente_uid is null then return false; end if;
+  select * into t from public.talleres where id = g.negocio;
+  perform public.avisar(g.cliente_uid, case when p_estado = 'resuelto' then '🛡️ Garantía: listo' else '🛡️ Garantía: respuesta del taller' end,
+    t.nombre || ' · ' || coalesce(nullif(g.respuesta, ''), case when p_estado = 'resuelto' then 'Tu reclamo quedó resuelto' else 'Tu reclamo no lo cubre la garantía' end), '/g/?t=' || g.token);
+  return true;
+end $$;
+revoke all on function public.cfx_local_modulo_app(text, uuid), public.cfx_garantias_reclamo_app(uuid), public.cfx_garantias_aviso_app(uuid, text) from public, anon, authenticated;
+
+-- Migración re-ejecutable: las garantías de la tabla vieja (public.garantias, G59h) pasan al núcleo con el MISMO id y token (los links /g/ siguen).
+-- La tabla vieja NO se borra (nada se pierde): cada fila copiada queda marcada (migrada) para no volver a copiarla ni revivir una borrada.
+alter table public.garantias add column if not exists migrada boolean not null default false;
+insert into public.cfx_garantias (id, negocio, ref_tipo, ref_id, cliente_uid, nombre, telefono, tel_norm, que, cubre, detalle, meses, desde, hasta, token,
+  reclamo, reclamo_nota, reclamo_at, respuesta, resuelto_at, created_at, updated_at)
+select g.id, g.taller_id, case when g.reserva_id is not null then 'reserva' when g.usada_id is not null then 'usada' else '' end,
+  coalesce(g.reserva_id, g.usada_id)::text, g.cliente_id, g.nombre, g.telefono, g.tel_norm, left(g.bici, 120), g.cubre, g.detalle, g.meses, g.desde, g.hasta, g.token,
+  g.reclamo, g.reclamo_nota, g.reclamo_at, g.respuesta, g.resuelto_at, g.created_at, g.updated_at
+from public.garantias g where not g.migrada
+on conflict do nothing;
+update public.garantias g set migrada = true where not g.migrada and exists (select 1 from public.cfx_garantias c where c.id = g.id);
+
+-- Las funciones de siempre (taller.js, /g/ y /r/ las usan) ahora leen y escriben en el núcleo, con la misma forma de respuesta.
+create or replace function public._bici_garantia_json(g public.cfx_garantias) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', g.id, 'reserva', case when g.ref_tipo = 'reserva' then g.ref_id::uuid end, 'usada', case when g.ref_tipo = 'usada' then g.ref_id::uuid end,
+    'nombre', g.nombre, 'telefono', g.telefono, 'bici', g.que, 'cubre', g.cubre, 'detalle', g.detalle, 'meses', g.meses, 'desde', g.desde, 'hasta', g.hasta, 'token', g.token,
+    'dias', g.hasta - (now() at time zone coalesce(t.zona, 'America/Santiago'))::date, 'reclamo', g.reclamo, 'reclamo_nota', g.reclamo_nota, 'reclamo_at', g.reclamo_at,
+    'respuesta', g.respuesta, 'resuelto_at', g.resuelto_at)
+  from (select 1) x left join public.talleres t on t.id = g.negocio
+$$;
+create or replace function public.taller_garantias() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare tid uuid := public.taller_de(auth.uid());
+begin
+  if tid is null then raise exception 'Sin acceso'; end if;
+  if not public.taller_tiene('garantias') then return jsonb_build_object('bloqueado', true); end if;
+  return jsonb_build_object('garantias', (select coalesce(jsonb_agg(public._bici_garantia_json(g) order by (g.reclamo = 'abierto') desc, g.hasta), '[]')
+    from public.cfx_garantias g where g.negocio = tid));
+end $$;
+create or replace function public.taller_garantia(p_id uuid, p_reserva uuid default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare tid uuid := public.taller_de(auth.uid()); g public.cfx_garantias;
+begin
+  if tid is null then raise exception 'Sin acceso'; end if;
+  select * into g from public.cfx_garantias where negocio = tid and (id = p_id or (p_id is null and ref_tipo = 'reserva' and ref_id = p_reserva::text));
+  if g.id is null then return null; end if;
+  return public._bici_garantia_json(g);
+end $$;
+create or replace function public.taller_garantia_guardar(p jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare tid uuid := public.taller_de(auth.uid()); gid uuid := nullif(p ->> 'id', '')::uuid; r public.reservas; t public.talleres;
+  m int := coalesce(nullif(p ->> 'meses', '')::int, 3); cu text := coalesce(nullif(p ->> 'cubre', ''), 'trabajo'); d date; tel text; us uuid;
+begin
+  if tid is null then raise exception 'Sin acceso'; end if;
+  if not public.taller_tiene('garantias') then raise exception 'Necesitas el módulo 🛡️ Garantías'; end if;
+  if m < 1 or m > 36 then raise exception 'La garantía va de 1 a 36 meses'; end if;
+  if cu not in ('trabajo', 'repuestos', 'todo', 'bici') then raise exception 'Elige qué cubre la garantía'; end if;
+  select * into t from public.talleres where id = tid;
+  if gid is null and nullif(p ->> 'reserva', '') is not null then
+    select * into r from public.reservas where id = (p ->> 'reserva')::uuid and taller_id = tid;
+    if r.id is null then raise exception 'Orden no encontrada'; end if;
+    if r.estado not in ('lista', 'completada') then raise exception 'La garantía se da cuando la bici está lista o entregada'; end if;
+    select id into gid from public.cfx_garantias where negocio = tid and ref_tipo = 'reserva' and ref_id = r.id::text;
+  end if;
+  tel := left(trim(coalesce(p ->> 'telefono', r.telefono, '')), 30);
+  if gid is null then
+    if (select count(*) from public.cfx_garantias where negocio = tid) >= 20000 then raise exception 'Llegaste al máximo de 20.000 garantías'; end if;
+    d := coalesce(nullif(p ->> 'desde', '')::date, (now() at time zone t.zona)::date);
+    us := case when r.id is null then nullif(p ->> 'usada', '')::uuid end;
+    insert into public.cfx_garantias (negocio, ref_tipo, ref_id, cliente_uid, nombre, telefono, tel_norm, que, cubre, detalle, meses, desde, hasta, creado_por)
+    values (tid, case when r.id is not null then 'reserva' when us is not null then 'usada' else '' end, coalesce(r.id, us)::text, r.cliente_id,
+      left(trim(coalesce(nullif(p ->> 'nombre', ''), r.nombre, '')), 80), tel, public.tel_norm(tel), left(trim(coalesce(nullif(p ->> 'bici', ''), r.bici, '')), 120),
+      cu, left(trim(coalesce(p ->> 'detalle', '')), 300), m, d, (d + make_interval(months => m))::date, auth.uid())
+    returning id into gid;
+  else
+    update public.cfx_garantias g set nombre = left(trim(coalesce(p ->> 'nombre', g.nombre)), 80), telefono = tel, tel_norm = public.tel_norm(tel),
+      que = left(trim(coalesce(p ->> 'bici', g.que)), 120), cubre = cu, detalle = left(trim(coalesce(p ->> 'detalle', '')), 300), meses = m,
+      desde = coalesce(nullif(p ->> 'desde', '')::date, g.desde), hasta = (coalesce(nullif(p ->> 'desde', '')::date, g.desde) + make_interval(months => m))::date,
+      updated_at = now()
+    where g.id = gid and g.negocio = tid;
+    if not found then raise exception 'Garantía no encontrada'; end if;
+  end if;
+  return gid;
+end $$;
+create or replace function public.taller_garantia_borrar(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare tid uuid := public.taller_de(auth.uid());
+begin
+  if tid is null or not public.es_dueno(tid) then raise exception 'Solo el dueño del taller'; end if;
+  delete from public.cfx_garantias where id = p_id and negocio = tid;
+end $$;
+create or replace function public.taller_garantia_resolver(p_id uuid, p_estado text, p_resp text default '') returns void
+language plpgsql security definer set search_path = '' as $$
+declare tid uuid := public.taller_de(auth.uid()); g public.cfx_garantias;
+begin
+  if tid is null then raise exception 'Sin acceso'; end if;
+  if not public.taller_tiene('garantias') then raise exception 'Necesitas el módulo 🛡️ Garantías'; end if;
+  if p_estado not in ('resuelto', 'rechazado') then raise exception 'Estado no válido'; end if;
+  select * into g from public.cfx_garantias where id = p_id and negocio = tid for update;
+  if g.id is null then raise exception 'Garantía no encontrada'; end if;
+  if g.reclamo <> 'abierto' then raise exception 'Esta garantía no tiene un reclamo abierto'; end if;
+  update public.cfx_garantias set reclamo = p_estado, respuesta = left(trim(coalesce(p_resp, '')), 300), resuelto_at = now(), updated_at = now() where id = g.id;
+  perform public.cfx_garantias_aviso_app(g.id, p_estado);
+end $$;
+create or replace function public.garantia_ver(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare g public.cfx_garantias; t public.talleres;
+begin
+  select * into g from public.cfx_garantias where token = p_token and length(p_token) >= 20;
+  if g.id is null then return null; end if;
+  select * into t from public.talleres where id = g.negocio;
+  if t.id is null or not public.cfx_modulo_de('garantias', t.owner_id) then return null; end if;
+  return (public._bici_garantia_json(g) - 'id' - 'reserva' - 'usada' - 'telefono') || jsonb_build_object('nombre', split_part(g.nombre, ' ', 1),
+    'taller', jsonb_build_object('nombre', t.nombre, 'slug', t.slug, 'telefono', t.telefono, 'logo', t.logo, 'color', t.color, 'icono', t.icono,
+      'comuna', t.comuna, 'direccion', t.direccion));
+end $$;
+create or replace function public.garantia_reclamar(p_token text, p_nota text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  return public.cfx_garantia_reclamar(p_token, p_nota);
+end $$;
+revoke all on function public._bici_garantia_json(public.cfx_garantias), public.taller_garantias(), public.taller_garantia(uuid, uuid), public.taller_garantia_guardar(jsonb),
+  public.taller_garantia_borrar(uuid), public.taller_garantia_resolver(uuid, text, text), public.garantia_ver(text), public.garantia_reclamar(text, text) from public, anon, authenticated;
+grant execute on function public.taller_garantias(), public.taller_garantia(uuid, uuid), public.taller_garantia_guardar(jsonb), public.taller_garantia_borrar(uuid),
+  public.taller_garantia_resolver(uuid, text, text) to authenticated;
+grant execute on function public.garantia_ver(text), public.garantia_reclamar(text, text) to anon, authenticated;
+
 -- ---------- G195 🧩 MÓDULOS COMERCIALES: las fichas de BiciTaller en el registro del núcleo (CM → Control → 🧩 Módulos) ----------
 -- Se registran 1 vez (insert … on conflict do nothing: lo que Josué edite en el CM nunca se pisa). Orden = el de la lista.
 -- ⭐ Premium de fábrica: ✅ presupuesto · 🔔 aviso_lista · 🛡️ garantías. Módulo nuevo: agregarlo al final de la lista (llega APAGADO, de pago, con el precio general).
@@ -14966,7 +15119,7 @@ language sql security definer set search_path = '' as $$
   from public.cfx_giftcards g where g.id = p_id
 $$;
 revoke all on function public.cfx_giftcards_yo_app(), public.cfx_giftcards_modulo_app(uuid), public.cfx_giftcards_vendida_app(uuid, text) from public, anon, authenticated;
-do $$ begin perform public.cfx_modulos_fichas(array['presupuesto', 'aviso_lista', 'mantencion', 'stock', 'certificadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'plan_mant', 'resenas', 'promos', 'estudio', 'suscripciones', 'puntos', 'cierre_caja', 'contador', 'giftcards', 'ia', 'encargos'], array['presupuesto', 'aviso_lista', 'garantias']); end $$;  -- G209 c: + 📦 encargos (llega APAGADO)  -- G205 b: + 🧮 contador · G205 d: + 🎁 giftcards · G208: + 🧠 ia (llegan APAGADOS)
+do $$ begin perform public.cfx_modulos_fichas(array['presupuesto', 'aviso_lista', 'mantencion', 'stock', 'certificadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'plan_mant', 'resenas', 'promos', 'estudio', 'suscripciones', 'puntos', 'cierre_caja', 'contador', 'giftcards', 'ia', 'encargos', 'ficha', 'tallas'], array['presupuesto', 'aviso_lista', 'garantias']); end $$;  -- G209 d: + 📋 ficha + 📏 tallas (llegan APAGADOS) · G209 c: + 📦 encargos (llega APAGADO)  -- G205 b: + 🧮 contador · G205 d: + 🎁 giftcards · G208: + 🧠 ia (llegan APAGADOS)
 -- G198 #20 💵 Caja universal (núcleo sql/caja.sql): lo cobrado en la Caja del taller en el rango (cuándo se anotó).
 create or replace function public.cfx_caja_efectivo_app(p_neg uuid, p_desde timestamptz, p_hasta timestamptz) returns jsonb
 language sql stable security definer set search_path = '' as $$

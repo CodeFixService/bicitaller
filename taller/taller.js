@@ -42,7 +42,7 @@
     document.querySelectorAll('#mSeg .dueno').forEach((b) => b.classList.toggle('hidden', !P.dueno));
     $('mSeg').querySelector('[data-m=modulos]').classList.toggle('hidden', !P.dueno || !P.venta);  // 🧩 solo con la venta prendida (CM → Apps → 🚲 → 🧩)
     $('mSeg').querySelector('[data-m=stock]').classList.toggle('hidden', !P.dueno && !tiene('stock'));  // G59d 📦: el equipo solo si el taller lo tiene
-    ['usadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'planes'].forEach((m) => $('mSeg').querySelector('[data-m=' + m + ']').classList.toggle('hidden', !P.dueno && !tiene(m === 'usadas' ? 'certificadas' : m === 'planes' ? 'plan_mant' : m)));  // G59e · G59f · G59i
+    ['usadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'planes', 'ficha', 'tallas'].forEach((m) => $('mSeg').querySelector('[data-m=' + m + ']').classList.toggle('hidden', !P.dueno && !tiene(m === 'usadas' ? 'certificadas' : m === 'planes' ? 'plan_mant' : m)));  // G59e · G59f · G59i
     // G176 🐞 #4: 🔧 mecánico = solo Hoy/Agenda/Reservas (+ Mensajes, Órdenes, Repuestos y Mi cuenta). Sin caja, cobros ni clientes (la base también lo bloquea: taller_oficina).
     const MEC = P.puesto === 'mecanico';
     document.body.classList.toggle('mec', MEC);
@@ -82,7 +82,7 @@
 
   /* ---------- Navegación ---------- */
   // #plan y #mas/<sección> (perfil, horario, servicios, abono…): abren esa parte de Más (la guía para partir los usa).
-  window.addEventListener('hashchange', () => { if (location.hash === '#mas') { subMas = null; show('mas'); return; } const m = /^#(?:mas\/)?(plan|perfil|horario|servicios|abono|promos|promoapp|estudio|recurrentes|misredes|equipo|stats|recordar|cuenta|compartir|modulos|stock|usadas|tradein|pasaporte|domicilio|garantias|planes|caja|boleta)$/.exec(location.hash); if (m && (m[1] === 'plan' || /^#mas\//.test(location.hash))) { subMas = m[1]; show('mas'); } });
+  window.addEventListener('hashchange', () => { if (location.hash === '#mas') { subMas = null; show('mas'); return; } const m = /^#(?:mas\/)?(plan|perfil|horario|servicios|abono|promos|promoapp|estudio|recurrentes|misredes|equipo|stats|recordar|cuenta|compartir|modulos|stock|usadas|tradein|pasaporte|domicilio|garantias|planes|ficha|tallas|caja|boleta)$/.exec(location.hash); if (m && (m[1] === 'plan' || /^#mas\//.test(location.hash))) { subMas = m[1]; show('mas'); } });
   const show = App.pestanas((v) => {
     vista = v;
     if (v === 'hoy') pintarHoy();
@@ -641,6 +641,7 @@
       (r.estado === 'lista' && !tiene('aviso_lista') && P.venta ? '<div class="aviso" style="margin-top:12px"><div class="grow">🔔 Avísale solo con el total y el link, y recuérdale si no la retira.</div><button class="small" type="button" data-sin-atras data-ofrecer="aviso_lista">🧩 Ver</button></div>' : '') +
       (r.abono_estado === 'devolver' ? '<div class="aviso warn" style="margin-top:12px"><div class="grow">Devuelve el abono de ' + plata(r.abono_monto) + ' al cliente.</div><button class="small okb" data-devuelto="' + r.id + '">✓ Ya lo devolví</button></div>' : '') +
       '</div>' +
+      (tiene('ficha') ? '<div id="dFicha" style="margin-top:12px"></div>' : '') +  // G209 d 📋 ficha técnica (núcleo)
       (trabajando || r.estado === 'completada' ? '<div class="card" id="dIngC"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 class="grow" style="margin:0">📋 Ingreso de la bici</h2>' +
         (ingresoListo() ? '<button class="small ghost" id="dIng" type="button">' + (r.ingreso && r.ingreso.at ? '✏️ Editar' : '＋ Completar') + '</button>' : '') +
         '<button class="small alt" id="dDoc" type="button">🧾 ' + (r.servicio_nombre === 'Presupuesto' ? 'Presupuesto' : 'Orden de trabajo') + '</button></div>' +
@@ -677,6 +678,7 @@
     $('dVolver').onclick = () => history.length > 1 ? show(volverA) : show('reservas');
     if ($('dChat')) $('dChat').onclick = () => App.abrirChat(T, r.cliente_id, r.nombre);
     $('dLink').onclick = () => { navigator.clipboard.writeText(link).then(() => toast('🔗 Enlace copiado')); };
+    if ($('dFicha') && window.CFX_FICHA) CFX_FICHA.boton($('dFicha'), { rpc, ref_tipo: 'reserva', ref_id: r.id, titulo: [r.bici, r.nombre].filter(Boolean).join(' · ') });  // G209 d 📋
     const dom = $('dDom'); if (dom) dom.onclick = () => editarDomicilio(r, () => abrirDetalle(r.id));  // G59g
     const gar = $('dGar'); if (gar) gar.onclick = () => editarGarantia(null, { reserva: r.id, nombre: r.nombre, telefono: r.telefono, bici: r.bici || r.servicio_nombre, detalle: r.servicio_nombre }, () => abrirDetalle(r.id));  // G59h
     if ($('dIng')) $('dIng').onclick = () => editarIngreso(r);  // G142 b
@@ -983,10 +985,10 @@
   let subMas = null;
   $('mSeg').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) { history.pushState(null, '', '#mas/' + b.dataset.m); verMas(b.dataset.m); } };
   // Más = menú común del núcleo (CFX_MENU): lista por grupos; cada sección se abre en una hoja desde abajo (body() dibuja dentro de ella).
-  const GRUPO = { chat: 'Tu taller', compartir: 'Tu taller', perfil: 'Tu taller', misredes: 'Tu taller', horario: 'Tu taller', servicios: 'Tu taller', abono: 'Tu taller', promos: 'Tu taller', promoapp: 'Ventas y clientes', estudio: 'Ventas y clientes', recurrentes: 'Ventas y clientes', equipo: 'Tu taller', stock: 'Tu taller', ordenes: 'Ventas y clientes', caja: 'Ventas y clientes', boleta: 'Ventas y clientes', usadas: 'Ventas y clientes', tradein: 'Ventas y clientes', pasaporte: 'Ventas y clientes', domicilio: 'Tu taller', garantias: 'Ventas y clientes', planes: 'Ventas y clientes',
+  const GRUPO = { chat: 'Tu taller', compartir: 'Tu taller', perfil: 'Tu taller', misredes: 'Tu taller', horario: 'Tu taller', servicios: 'Tu taller', abono: 'Tu taller', promos: 'Tu taller', promoapp: 'Ventas y clientes', estudio: 'Ventas y clientes', recurrentes: 'Ventas y clientes', equipo: 'Tu taller', stock: 'Tu taller', ordenes: 'Ventas y clientes', caja: 'Ventas y clientes', boleta: 'Ventas y clientes', usadas: 'Ventas y clientes', tradein: 'Ventas y clientes', pasaporte: 'Ventas y clientes', domicilio: 'Tu taller', garantias: 'Ventas y clientes', planes: 'Ventas y clientes', ficha: 'Tu taller', tallas: 'Ventas y clientes',
     stats: 'Ventas y clientes', recordar: 'Ventas y clientes', puntos: 'Ventas y clientes', plan: 'Tu plan', modulos: 'Tu plan', cuenta: 'Configuración' };
   const K2 = { plan: 'premium', cuenta: 'micuenta', chat: 'mensajes' };
-  const ICO = { chat: '💬', compartir: '📣', perfil: '🏪', misredes: '📱', horario: '⏰', servicios: '🛠️', abono: '💳', promos: '🏷️', promoapp: '📣', estudio: '🎬', recurrentes: '🔁', plan: '⭐', equipo: '👥', stats: '📊', recordar: '🔔', modulos: '🧩', stock: '📦', ordenes: '🧾', caja: '💵', boleta: '🧾', usadas: '🏷️', tradein: '🔄', pasaporte: '🪪', domicilio: '🚐', garantias: '🛡️', planes: '🔁', puntos: '🎟️', cuenta: '👤' };
+  const ICO = { chat: '💬', compartir: '📣', perfil: '🏪', misredes: '📱', horario: '⏰', servicios: '🛠️', abono: '💳', promos: '🏷️', promoapp: '📣', estudio: '🎬', recurrentes: '🔁', plan: '⭐', equipo: '👥', stats: '📊', recordar: '🔔', modulos: '🧩', stock: '📦', ordenes: '🧾', caja: '💵', boleta: '🧾', usadas: '🏷️', tradein: '🔄', pasaporte: '🪪', domicilio: '🚐', garantias: '🛡️', planes: '🔁', ficha: '📋', tallas: '📏', puntos: '🎟️', cuenta: '👤' };
   let hojaMas = null;
   // G198 🤝 Una sola invitación: "Invita y gana" del núcleo abre la del taller (📣 Compartir). Sin ser dueño: la común.
   window.CFX_INVITAR = () => { if (!P.dueno) return false; abrirSec('compartir'); };
@@ -998,7 +1000,9 @@
       // G162 🔁 Compras recurrentes (núcleo): clientes con cuenta del taller + sus servicios.
       recurrentes: () => window.CFX_RECURRENTE && CFX_RECURRENTE.montar(body(), { rpc, probar: ofrecer,
         clientes: async () => ((await rpc('taller_clientes')) || []).map((c) => ({ cuenta: c.cliente_id || null, nombre: c.nombre, whatsapp: c.telefono || '', correo: c.email || '' })).filter((c) => c.nombre),
-        productos: async () => (servicios || []).filter((x) => x.activo !== false).map((x) => ({ clave: 's:' + x.id, nombre: x.nombre, precio: x.precio, tipo: 'servicio' })) }), plan: verPlan, equipo: verEquipo, stats: verStats, recordar: verRecordar, puntos: verPuntos, cuenta: verCuenta, compartir: verCompartir, modulos: verModulos, stock: verStock, caja: verCaja, ordenes: verOrdenes, usadas: verUsadas, tradein: verTradein, pasaporte: verPasaportes, domicilio: verDomicilio, garantias: verGarantias, planes: verPlanes };
+        productos: async () => (servicios || []).filter((x) => x.activo !== false).map((x) => ({ clave: 's:' + x.id, nombre: x.nombre, precio: x.precio, tipo: 'servicio' })) }), plan: verPlan, equipo: verEquipo, stats: verStats, recordar: verRecordar, puntos: verPuntos, cuenta: verCuenta, compartir: verCompartir, modulos: verModulos, stock: verStock, caja: verCaja, ordenes: verOrdenes, usadas: verUsadas, tradein: verTradein, pasaporte: verPasaportes, domicilio: verDomicilio, garantias: verGarantias, planes: verPlanes,
+      // G209 d 📋 Ficha técnica (plantilla e-bike/bici) y 📏 Guía de tallas (núcleo; módulos 'ficha' y 'tallas').
+      ficha: () => window.CFX_FICHA && CFX_FICHA.panel(body(), { rpc, probar: ofrecer, plantilla: 'ebike' }), tallas: () => window.CFX_TALLAS && CFX_TALLAS.panel(body(), { rpc, probar: ofrecer }) };
     if (!hojaMas || hojaMas.m !== m || !hojaMas.h.d.isConnected) {
       const h = window.CFX_MENU.hoja((ICO[m] || '') + ' ' + esc(b.textContent.replace(/\d+$/, '').replace(/^[^\p{L}]+/u, '').trim()), () => { if (hojaMas && hojaMas.h === h) { hojaMas = null; subMas = null; } });
       hojaMas = { m, h };
