@@ -85,6 +85,14 @@
         d.close();
       };
     };
+    // G209 f 💬 Con el módulo 'ofertas' (núcleo CFX_OFERTAS) la oferta queda anotada con plazo de 3 días y el cliente sigue la respuesta aquí; sin él, sigue por WhatsApp.
+    const of = document.createElement('div'); of.style.marginTop = '10px'; $('acc').after(of);
+    const ofertas = () => App.rpc('cfx_ofertas_abierto', { p_llave: t.slug }).then((si) => {
+      if (!si || !window.CFX_OFERTAS) return;
+      $('bOf').remove();
+      CFX_OFERTAS.boton(of, { rpc: (f, x) => App.rpc(f, x), llave: t.slug, que: b.titulo, ref: 'usada:' + token.slice(0, 12), precio: b.precio });
+    }).catch(() => {});
+    if (window.CFX_OFERTAS) ofertas(); else addEventListener('load', ofertas);
   }
   const malos = Object.values(b.informe || {}).filter((v) => v !== 'ok').length;
   $('infSub').textContent = 'El taller revisó ' + b.revisados + ' de 50 puntos.' + (malos ? ' ' + malos + ' se ajustaron o cambiaron: ya quedaron bien.' : ' Todo en buen estado.');

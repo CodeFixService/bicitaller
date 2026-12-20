@@ -42,7 +42,7 @@
     document.querySelectorAll('#mSeg .dueno').forEach((b) => b.classList.toggle('hidden', !P.dueno));
     $('mSeg').querySelector('[data-m=modulos]').classList.toggle('hidden', !P.dueno || !P.venta);  // 🧩 solo con la venta prendida (CM → Apps → 🚲 → 🧩)
     $('mSeg').querySelector('[data-m=stock]').classList.toggle('hidden', !P.dueno && !tiene('stock'));  // G59d 📦: el equipo solo si el taller lo tiene
-    ['usadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'planes', 'ficha', 'tallas', 'arriendos'].forEach((m) => $('mSeg').querySelector('[data-m=' + m + ']').classList.toggle('hidden', !P.dueno && !tiene(m === 'usadas' ? 'certificadas' : m === 'planes' ? 'plan_mant' : m)));  // G59e · G59f · G59i
+    ['usadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'planes', 'ficha', 'tallas', 'arriendos', 'ofertas'].forEach((m) => $('mSeg').querySelector('[data-m=' + m + ']').classList.toggle('hidden', !P.dueno && !tiene(m === 'usadas' ? 'certificadas' : m === 'planes' ? 'plan_mant' : m)));  // G59e · G59f · G59i
     // G176 🐞 #4: 🔧 mecánico = solo Hoy/Agenda/Reservas (+ Mensajes, Órdenes, Repuestos y Mi cuenta). Sin caja, cobros ni clientes (la base también lo bloquea: taller_oficina).
     const MEC = P.puesto === 'mecanico';
     document.body.classList.toggle('mec', MEC);
@@ -985,10 +985,10 @@
   let subMas = null;
   $('mSeg').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) { history.pushState(null, '', '#mas/' + b.dataset.m); verMas(b.dataset.m); } };
   // Más = menú común del núcleo (CFX_MENU): lista por grupos; cada sección se abre en una hoja desde abajo (body() dibuja dentro de ella).
-  const GRUPO = { chat: 'Tu taller', compartir: 'Tu taller', perfil: 'Tu taller', misredes: 'Tu taller', horario: 'Tu taller', servicios: 'Tu taller', abono: 'Tu taller', promos: 'Tu taller', promoapp: 'Ventas y clientes', estudio: 'Ventas y clientes', recurrentes: 'Ventas y clientes', equipo: 'Tu taller', stock: 'Tu taller', ordenes: 'Ventas y clientes', caja: 'Ventas y clientes', boleta: 'Ventas y clientes', usadas: 'Ventas y clientes', tradein: 'Ventas y clientes', pasaporte: 'Ventas y clientes', domicilio: 'Tu taller', garantias: 'Ventas y clientes', planes: 'Ventas y clientes', ficha: 'Tu taller', tallas: 'Ventas y clientes', arriendos: 'Ventas y clientes',
+  const GRUPO = { chat: 'Tu taller', compartir: 'Tu taller', perfil: 'Tu taller', misredes: 'Tu taller', horario: 'Tu taller', servicios: 'Tu taller', abono: 'Tu taller', promos: 'Tu taller', promoapp: 'Ventas y clientes', estudio: 'Ventas y clientes', recurrentes: 'Ventas y clientes', equipo: 'Tu taller', stock: 'Tu taller', ordenes: 'Ventas y clientes', caja: 'Ventas y clientes', boleta: 'Ventas y clientes', usadas: 'Ventas y clientes', tradein: 'Ventas y clientes', pasaporte: 'Ventas y clientes', domicilio: 'Tu taller', garantias: 'Ventas y clientes', planes: 'Ventas y clientes', ficha: 'Tu taller', tallas: 'Ventas y clientes', arriendos: 'Ventas y clientes', ofertas: 'Ventas y clientes',
     stats: 'Ventas y clientes', recordar: 'Ventas y clientes', puntos: 'Ventas y clientes', plan: 'Tu plan', modulos: 'Tu plan', cuenta: 'Configuración' };
   const K2 = { plan: 'premium', cuenta: 'micuenta', chat: 'mensajes' };
-  const ICO = { chat: '💬', compartir: '📣', perfil: '🏪', misredes: '📱', horario: '⏰', servicios: '🛠️', abono: '💳', promos: '🏷️', promoapp: '📣', estudio: '🎬', recurrentes: '🔁', plan: '⭐', equipo: '👥', stats: '📊', recordar: '🔔', modulos: '🧩', stock: '📦', ordenes: '🧾', caja: '💵', boleta: '🧾', usadas: '🏷️', tradein: '🔄', pasaporte: '🪪', domicilio: '🚐', garantias: '🛡️', planes: '🔁', ficha: '📋', tallas: '📏', arriendos: '📅', puntos: '🎟️', cuenta: '👤' };
+  const ICO = { chat: '💬', compartir: '📣', perfil: '🏪', misredes: '📱', horario: '⏰', servicios: '🛠️', abono: '💳', promos: '🏷️', promoapp: '📣', estudio: '🎬', recurrentes: '🔁', plan: '⭐', equipo: '👥', stats: '📊', recordar: '🔔', modulos: '🧩', stock: '📦', ordenes: '🧾', caja: '💵', boleta: '🧾', usadas: '🏷️', tradein: '🔄', pasaporte: '🪪', domicilio: '🚐', garantias: '🛡️', planes: '🔁', ficha: '📋', tallas: '📏', arriendos: '📅', ofertas: '💬', puntos: '🎟️', cuenta: '👤' };
   let hojaMas = null;
   // G198 🤝 Una sola invitación: "Invita y gana" del núcleo abre la del taller (📣 Compartir). Sin ser dueño: la común.
   window.CFX_INVITAR = () => { if (!P.dueno) return false; abrirSec('compartir'); };
@@ -1004,7 +1004,9 @@
       // G209 d 📋 Ficha técnica (plantilla e-bike/bici) y 📏 Guía de tallas (núcleo; módulos 'ficha' y 'tallas').
       ficha: () => window.CFX_FICHA && CFX_FICHA.panel(body(), { rpc, probar: ofrecer, plantilla: 'ebike' }), tallas: () => window.CFX_TALLAS && CFX_TALLAS.panel(body(), { rpc, probar: ofrecer }),
       // G209 e 📅 Arriendos de bicis (núcleo CFX_ARRIENDOS · módulo 'arriendos'): por hora o día; cobros a la caja; el cliente pide y firma en tu página.
-      arriendos: () => window.CFX_ARRIENDOS && CFX_ARRIENDOS.panel(body(), { rpc, probar: ofrecer, negocio: P.taller.nombre || '', link: (tk) => linkReservas() + '#arriendo=' + tk }) };
+      arriendos: () => window.CFX_ARRIENDOS && CFX_ARRIENDOS.panel(body(), { rpc, probar: ofrecer, negocio: P.taller.nombre || '', link: (tk) => linkReservas() + '#arriendo=' + tk }),
+      // G209 f 💬 Ofertas con plazo (núcleo CFX_OFERTAS · módulo 'ofertas'): por usadas o lo que el cliente ofrezca en tu página; 3 días para ✅/❌/🔁.
+      ofertas: () => window.CFX_OFERTAS && CFX_OFERTAS.panel(body(), { rpc, probar: ofrecer, negocio: P.taller.nombre || '', link: (tk) => linkReservas() + '#oferta=' + tk }) };
     if (!hojaMas || hojaMas.m !== m || !hojaMas.h.d.isConnected) {
       const h = window.CFX_MENU.hoja((ICO[m] || '') + ' ' + esc(b.textContent.replace(/\d+$/, '').replace(/^[^\p{L}]+/u, '').trim()), () => { if (hojaMas && hojaMas.h === h) { hojaMas = null; subMas = null; } });
       hojaMas = { m, h };
