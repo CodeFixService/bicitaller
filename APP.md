@@ -149,3 +149,6 @@ Fichas en cfx_modulos_registro (bloque G195 al final de instalar.sql: cfx_modulo
 
 ## 🗂️ G207 (3.110 · bd 2.97, núcleo 4.08)
 - Más del taller agrupado por categoría (taller.js: CFX_MENU.montar { categorias: true, nombres: { negocio: 'Tu taller' } }); GRUPO queda como respaldo. Cliente sin cambio. Prueba: SaaS/pruebas/g207.js.
+
+## ⛓️ G209 dominio + módulos universales (3.113 · bd 3.00 (servidor 2.4 sin cambio), núcleo 4.11)
+- Módulos núcleo (APAGADOS): 📦 encargos · 🛡️ garantías migradas al núcleo (tabla vieja con migrada) · 📋 ficha en la orden · 📏 tallas · 📅 arriendos · 💬 ofertas: Más (data-m ofertas) · t/ #ofertasCli (usadas publicadas, ref usada:<12 del token>) · u/ con el módulo la oferta queda con plazo (sin él, WhatsApp como antes). PENDIENTE (COLA): certificadas, pasaporte y tradein al núcleo. Detalle: SaaS/CADENA.md. Prueba: SaaS/pruebas/g209p1…p6.
