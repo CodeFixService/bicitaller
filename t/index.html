@@ -76,6 +76,7 @@
     <div id="usadas"></div>
     <div id="encargos"></div>
     <div id="tallas" style="margin-top:16px"></div>
+    <div id="arriendos" style="margin-top:16px"></div>
     <div id="planes"></div>
 
     <div class="card hidden" id="cerrado"><p style="margin:0" id="cerradoTxt"></p></div>
@@ -203,6 +204,9 @@
   // G209 d 📏 Guía de tallas (núcleo CFX_TALLAS · módulo 'tallas'): altura + entrepierna → talla del cuadro. Sin el módulo no sale nada.
   const tallas = () => window.CFX_TALLAS && CFX_TALLAS.publico($('tallas'), { rpc: (f, x) => App.rpc(f, x), llave: slug, guia: 'bici' });
   if (window.CFX_TALLAS) tallas(); else addEventListener('load', tallas);
+  // G209 e 📅 Arriendos de bicis (núcleo CFX_ARRIENDOS · módulo 'arriendos'): disponibilidad, precio, contrato firmado con el dedo. Sin el módulo no sale nada.
+  const arriendos = () => window.CFX_ARRIENDOS && CFX_ARRIENDOS.publico($('arriendos'), { rpc: (f, x) => App.rpc(f, x), llave: slug });
+  if (window.CFX_ARRIENDOS) arriendos(); else addEventListener('load', arriendos);
   // G59e 🏷️ Bicis usadas certificadas del taller (solo si tiene el módulo y hay publicadas).
   App.rpc('usadas_publicas', { p_slug: slug }).then((l) => {
     if (!l || !l.length) return;
