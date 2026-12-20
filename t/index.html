@@ -74,6 +74,7 @@
     <div id="promos"></div>
     <div id="tienda"></div>
     <div id="usadas"></div>
+    <div id="encargos"></div>
     <div id="planes"></div>
 
     <div class="card hidden" id="cerrado"><p style="margin:0" id="cerradoTxt"></p></div>
@@ -195,6 +196,9 @@
     };
     if (location.hash === '#tienda') setTimeout(() => $('tienda').scrollIntoView({ behavior: 'smooth' }), 300);
   }).catch(() => {});
+  // G209 c 📦 Encargos (núcleo CFX_ENCARGOS · módulo 'encargos'): "¿No encuentras lo que buscas? Encárgalo" + tus encargos. Sin el módulo no sale nada.
+  const encargos = () => window.CFX_ENCARGOS && CFX_ENCARGOS.publico($('encargos'), { rpc: (f, x) => App.rpc(f, x), llave: slug });
+  if (window.CFX_ENCARGOS) encargos(); else addEventListener('load', encargos);
   // G59e 🏷️ Bicis usadas certificadas del taller (solo si tiene el módulo y hay publicadas).
   App.rpc('usadas_publicas', { p_slug: slug }).then((l) => {
     if (!l || !l.length) return;
