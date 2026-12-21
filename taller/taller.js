@@ -1002,7 +1002,7 @@
         clientes: async () => ((await rpc('taller_clientes')) || []).map((c) => ({ cuenta: c.cliente_id || null, nombre: c.nombre, whatsapp: c.telefono || '', correo: c.email || '' })).filter((c) => c.nombre),
         productos: async () => (servicios || []).filter((x) => x.activo !== false).map((x) => ({ clave: 's:' + x.id, nombre: x.nombre, precio: x.precio, tipo: 'servicio' })) }), plan: verPlan, equipo: verEquipo, stats: verStats, recordar: verRecordar, puntos: verPuntos, cuenta: verCuenta, compartir: verCompartir, modulos: verModulos, stock: verStock, caja: verCaja, ordenes: verOrdenes, usadas: verUsadas, tradein: verTradein, pasaporte: verPasaportes, domicilio: verDomicilio, garantias: verGarantias, planes: verPlanes,
       // G209 d 📋 Ficha técnica (plantilla e-bike/bici) y 📏 Guía de tallas (núcleo; módulos 'ficha' y 'tallas').
-      ficha: () => window.CFX_FICHA && CFX_FICHA.panel(body(), { rpc, probar: ofrecer, plantilla: 'ebike' }), tallas: () => window.CFX_TALLAS && CFX_TALLAS.panel(body(), { rpc, probar: ofrecer }),
+      ficha: () => window.CFX_FICHA && CFX_FICHA.panel(body(), { rpc, probar: ofrecer, plantilla: 'ebike' }), tallas: () => window.CFX_TALLAS && CFX_TALLAS.panel(body(), { rpc, probar: ofrecer, guia: 'bici' }),
       // G209 e 📅 Arriendos de bicis (núcleo CFX_ARRIENDOS · módulo 'arriendos'): por hora o día; cobros a la caja; el cliente pide y firma en tu página.
       arriendos: () => window.CFX_ARRIENDOS && CFX_ARRIENDOS.panel(body(), { rpc, probar: ofrecer, negocio: P.taller.nombre || '', link: (tk) => linkReservas() + '#arriendo=' + tk }),
       // G209 f 💬 Ofertas con plazo (núcleo CFX_OFERTAS · módulo 'ofertas'): por usadas o lo que el cliente ofrezca en tu página; 3 días para ✅/❌/🔁.
