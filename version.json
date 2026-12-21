@@ -1,6 +1,6 @@
 {
-  "version": "3.118",
-  "bd": "3.03",
+  "version": "3.119",
+  "bd": "3.04",
   "funcion": "2.5",
-  "notas": "🛠️ Arreglos: la guía de tallas del panel parte en bicis y la IA avanzada descarga mejor."
+  "notas": "🛠️ Mejoras internas de estabilidad."
 }
