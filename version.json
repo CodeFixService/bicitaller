@@ -1,6 +1,6 @@
 {
-  "version": "3.120",
+  "version": "3.121",
   "bd": "3.04",
   "funcion": "2.5",
-  "notas": "🎨 Íconos más claros y parejos en toda la app."
+  "notas": "🔒 Módulos apagados en su propia pestaña."
 }

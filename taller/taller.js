@@ -990,6 +990,12 @@
   const K2 = { plan: 'premium', cuenta: 'micuenta', chat: 'mensajes' };
   const ICO = { chat: '💬', compartir: '📣', perfil: '🏪', misredes: '📱', horario: '⏰', servicios: '🛠️', abono: '💳', promos: '🏷️', promoapp: '📣', estudio: '🎬', recurrentes: '🔁', plan: '⭐', equipo: '👥', stats: '📊', recordar: '🔔', modulos: '🧩', stock: '📦', ordenes: '🧾', caja: '💵', boleta: '🧾', usadas: '🏷️', tradein: '🔄', pasaporte: '🪪', domicilio: '🚐', garantias: '🛡️', planes: '🔁', ficha: '📋', tallas: '📏', arriendos: '📅', ofertas: '💬', puntos: '🎟️', cuenta: '👤' };
   let hojaMas = null;
+  // G215 🔒: en el ☰ Más del dueño, lo que no tiene encendido va con candado a la pestaña "Apagados"; al encenderlo vuelve solo a su categoría.
+  const MODM = { stock: 'stock', usadas: 'certificadas', tradein: 'tradein', pasaporte: 'pasaporte', domicilio: 'domicilio', garantias: 'garantias', planes: 'plan_mant', ficha: 'ficha', tallas: 'tallas',
+    arriendos: 'arriendos', ofertas: 'ofertas', puntos: 'puntos', promoapp: 'promos', estudio: 'estudio', recurrentes: 'suscripciones' };
+  const trae = (k) => { const v = ((P.plan || {}).limites || {})[k]; return v === true || v === 'true' || +v > 0; };
+  const candado = (m) => (!P.dueno ? {} : MODM[m] ? (tiene(MODM[m]) ? {} : { dato: '🔒', apagado: true })
+    : (m === 'stats' && !trae('estadisticas')) || (m === 'recordar' && !trae('recordatorios') && !tiene('mantencion')) ? { dato: '🔒 PRO', apagado: true } : {});
   // G198 🤝 Una sola invitación: "Invita y gana" del núcleo abre la del taller (📣 Compartir). Sin ser dueño: la común.
   window.CFX_INVITAR = () => { if (!P.dueno) return false; abrirSec('compartir'); };
   function abrirSec(m) {
@@ -1021,7 +1027,7 @@
       $('mBody').innerHTML = '';
       const L = [...$('mSeg').querySelectorAll('button[data-m]:not(.hidden)')].map((b) => {
         const t = b.textContent.replace(/\d+$/, '').replace(/^[^\p{L}]+/u, '').trim();
-        return { k: K2[b.dataset.m] || b.dataset.m, ico: ICO[b.dataset.m] || '•', t: b.dataset.m === 'cuenta' ? 'Mi cuenta' : t, d: b.dataset.m === 'cuenta' ? 'Identidad, respaldo y soporte' : '', grupo: GRUPO[b.dataset.m] || 'Tu taller', accion: () => abrirSec(b.dataset.m) };
+        return { k: K2[b.dataset.m] || b.dataset.m, ico: ICO[b.dataset.m] || '•', t: b.dataset.m === 'cuenta' ? 'Mi cuenta' : t, d: b.dataset.m === 'cuenta' ? 'Identidad, respaldo y soporte' : '', grupo: GRUPO[b.dataset.m] || 'Tu taller', accion: () => abrirSec(b.dataset.m), ...candado(b.dataset.m) };
       });
       window.CFX_MENU.montar($('mBody'), L, { perfil: { alGuardar: () => { Object.assign(yo, App.cuenta); } }, categorias: true, nombres: { negocio: 'Tu taller' } });  // G207 🗂️ categorías universales
     }
