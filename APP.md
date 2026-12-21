@@ -1,6 +1,24 @@
-# APP.md
+# APP.md · 🚲 BiciTaller
 
-(Mapa completo pendiente: G42j.)
+Leer esto antes que el código (G42j). Repo `bicitaller` (carpeta Taller) · id `bicitaller` · Supabase iwvjthcmufirbnotgixi.
+
+## 🗺️ Mapa corto (G212)
+| URL | Qué es | Código |
+|---|---|---|
+| `/` | Portada + entrar | index.html |
+| `/taller/` | App del dueño y su equipo (Hoy · Agenda · Reservas · Clientes · Más; `#v-*`) | taller/taller.js |
+| `/cliente/` | App del ciclista (sus bicis, reservas, 💬 Mensajes, 👤 Cuenta) | cliente/index.html + shared/app.js |
+| `/t/` · `/r/` | Reservar hora (público) · Mi reserva | t/, r/ |
+| `/d/` · `/n/` | Directorio de talleres · Únete a BiciTaller | d/, n/ |
+| `/p/` · `/g/` · `/u/` | 🪪 Pasaporte de la bici · 🛡️ Garantía · 🏷️ Bici usada certificada | p/, g/, u/ |
+| `/admin/` | Panel propio (G193: el panel vive en CM → Control → 🧭 Panel) | admin/admin.js |
+- Propios: `shared/app.js` (conexión, sesión, campana, avisos), `shared/fabrica.js` (bicis/repuestos de fábrica G65), `shared/app.css`/`tema.css`. El resto de `shared/*.js` = núcleo (no editar aquí: SaaS/nucleo + sincronizar.py).
+- Base: `supabase/schema.sql` (fuente) → `node supabase/generar.mjs` arma `instalar.sql`/`instalar-corto.sql` · `supabase/cron.sql` · función Edge `servidor` (SERVER_VERSION en config.js).
+- Tablas propias: talleres, perfiles, reservas, servicios, repuestos, caja, pagos, planes/plan_*, planes_mant, pasaportes/pasaporte_rastros, bicis_usadas, garantias (vieja; migrada al núcleo), puntos_canjes, promos, proveedores, mensajes, notificaciones…
+- Versiones: SIEMPRE `python3 SaaS/nucleo/versiones.py --subir taller` (shared/config.js VERSION + version.json + schema.sql l.15 → generar.mjs).
+- Pendiente G209 resto: pasar al núcleo 🏷️ usados certificados, 🪪 pasaporte y 🔄 parte de pago sin perder nada.
+
+## Historial
 
 - G196 e (sin subir versión; sin SQL ni núcleo): 🔔 #1 la campana usa la ventana de avisos del NÚCLEO (app.js requerir → CFX_AYUDA_PEND.avisos = avisosNucleo(c): lista/leer/borrar/limpiar sobre notificaciones; App.campana solo cuenta en vivo y llama CFX_AYUDA.avisos(); sin núcleo, el modal de antes). · 💬 #2 cliente/: sin el ❓ de arriba; pestaña 💬 Mensajes (#v-mensajes: #mChat = App.chatBoton, #mWsp, #mPush ofrecerPush, #mBici/#mBicis, #mCompartir/#mQR); Premium (#v-plan, data-tab=cuenta) y 🎟️ Mis puntos (#cPuntos, cliente_puntos) en 👤 Cuenta (CFX_MENU). · 🧩 #5 Más → Mi cuenta = filas del núcleo (.cfx-lista/.cfx-fila, #uLista [data-u]). Prueba: SaaS/pruebas/g196e.js (+ tal_ui.js al día).
 - G196 c (sin subir versión: la parte 6/6 sube app + bd): 🚲 #8 bicis del cliente: taller_cliente_bicis(q) (WhatsApp 6+ dígitos o nombre 3+ letras; 🔒 nunca lista a todos) + taller_bicis_de(taller, tel) = sus órdenes (bici + ficha + serie del ingreso) + pasaportes, sin repetir. Recibir bici (ordenNueva(pres, pre)): #oSus con sus bicis → un toque rellena cliente, bici y ficha. 👥 Clientes → 🚲 (clienteBicis): ＋ Recibir / ＋ Otra bici / ⏰ Recordatorio. · ⏰ #11 tabla recordatorios_cliente (desde, cada_meses 1-24, veces 1-12, hechos, nota; próxima = recordatorio_proxima) · taller_recordatorio_ver/guardar/borrar/hecho (Premium o módulo mantencion = taller_recordar_puede) · al entregar (taller_estado completada) vuelve a contar desde hoy · tareas_periodicas 3c push al cliente con cuenta (y la regla general no le llega) · pantalla editarRecordatorio (orden #dRecC, Clientes, Más → 🔔 Recordatorios → ⏰ Programados). · 🔑 #14 reservas.codigo_retiro (trigger zz_codigo_retiro, 5 dígitos; las que siguen en el taller lo reciben al correr el SQL) · lo ve SOLO el cliente (reserva_ver → /r/ #cRet); el equipo recibe tiene_codigo/retiro_ok_at y comprueba con taller_retiro_verificar (5 errores → 10 min). Orden: card #dRet. Prueba: SaaS/pruebas/g196c.js.
