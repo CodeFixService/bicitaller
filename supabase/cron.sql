@@ -57,5 +57,5 @@ select cron.schedule('bt-push', '* * * * *', $$
   select net.http_post(
     url := 'https://iwvjthcmufirbnotgixi.supabase.co/functions/v1/servidor',
     headers := '{"Content-Type": "application/json", "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3dmp0aGNtdWZpcmJub3RnaXhpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwMDU1MjMsImV4cCI6MjEwNzU4MTUyM30.54Hc89HlUejofX3knvL4nXDNCphsrZeQG7m50jEIlfw"}'::jsonb,
-    body := '{}'::jsonb)
+    body := jsonb_build_object('cron', public.cfx_cron_clave()))  -- G211 🔒
 $$);

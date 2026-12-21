@@ -16,7 +16,7 @@ create or replace function public.admin_email() returns text
 language sql immutable as $$ select 'juanjosuecastilloloyola@gmail.com'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.01'::text $$;
+language sql immutable as $$ select '3.02'::text $$;
 
 -- Teléfono normalizado (solo números; celulares chilenos con 56 adelante).
 create or replace function public.tel_norm(t text) returns text
@@ -10539,6 +10539,23 @@ language sql security definer set search_path = '' as $$ delete from public.cfx_
 revoke all on function public.cfx_push_muerto(text) from public, anon, authenticated;
 grant execute on function public.cfx_push_muerto(text) to service_role;
 
+
+-- G211 · 🔒 Clave del cron: el POST sin "accion" a la función de la app (enviar/servidor: push, cola, limpieza) ya no lo puede gatillar
+-- cualquiera. El cron de la base manda { cron: cfx_cron_clave() } y la función la compara (con la clave de servicio). Se crea sola.
+create or replace function public.cfx_cron_clave() returns text
+language plpgsql security definer set search_path = '' as $$
+declare k text := (select valor ->> 'secreto' from public.cfx_config where clave = 'cron');
+begin
+  if coalesce(k, '') = '' then
+    k := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+    insert into public.cfx_config (clave, valor) values ('cron', jsonb_build_object('secreto', k))
+    on conflict (clave) do update set valor = jsonb_build_object('secreto', k) where coalesce(public.cfx_config.valor ->> 'secreto', '') = '';
+    k := (select valor ->> 'secreto' from public.cfx_config where clave = 'cron');
+  end if;
+  return k;
+end $$;
+revoke all on function public.cfx_cron_clave() from public, anon, authenticated;
+grant execute on function public.cfx_cron_clave() to service_role;
 -- ---------------------------------------------------------------------
 -- 🧾 Boleta SII del núcleo (G92, desde Despega): el negocio guarda sus datos de emisor y emite la boleta de una venta.
 --   Manual: la emite gratis en el SII y anota el N° (folio). Automática: con su API key de OpenFactura (Haulmer) la boleta
@@ -16655,5 +16672,5 @@ select cron.schedule('bt-push', '* * * * *', $$
   select net.http_post(
     url := 'https://iwvjthcmufirbnotgixi.supabase.co/functions/v1/servidor',
     headers := '{"Content-Type": "application/json", "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3dmp0aGNtdWZpcmJub3RnaXhpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwMDU1MjMsImV4cCI6MjEwNzU4MTUyM30.54Hc89HlUejofX3knvL4nXDNCphsrZeQG7m50jEIlfw"}'::jsonb,
-    body := '{}'::jsonb)
+    body := jsonb_build_object('cron', public.cfx_cron_clave()))  -- G211 🔒
 $$);
