@@ -37,6 +37,8 @@ begin
   end if;
   return 'al día';
 exception when others then
+  -- G214 🛟 La base no se pudo actualizar: queda anotado (que GitHub no responda en una vuelta no cuenta).
+  if sqlerrm !~* 'resolve|connect|timeout|timed out|ssl' then perform public.cfx_error_sql('auto_actualizar', sqlerrm, sqlstate); end if;
   return 'sin cambios: ' || sqlerrm;
 end $f$;
 revoke execute on function public.auto_actualizar() from public, anon, authenticated;
