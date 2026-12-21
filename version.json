@@ -1,6 +1,6 @@
 {
-  "version": "3.121",
+  "version": "3.122",
   "bd": "3.04",
   "funcion": "2.5",
-  "notas": "⚙️ Funcionamiento: la app abre más rápido."
+  "notas": "⚙️ Funcionamiento: la app abre más rápido · ✏️ Mejoras: módulos apagados en su propia pestaña."
 }
