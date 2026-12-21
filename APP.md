@@ -153,7 +153,7 @@ Fichas en cfx_modulos_registro (bloque G195 al final de instalar.sql: cfx_modulo
 ## ⛓️ G209 dominio + módulos universales (3.113 · bd 3.00 (servidor 2.4 sin cambio), núcleo 4.11)
 - Módulos núcleo (APAGADOS): 📦 encargos · 🛡️ garantías migradas al núcleo (tabla vieja con migrada) · 📋 ficha en la orden · 📏 tallas · 📅 arriendos · 💬 ofertas: Más (data-m ofertas) · t/ #ofertasCli (usadas publicadas, ref usada:<12 del token>) · u/ con el módulo la oferta queda con plazo (sin él, WhatsApp como antes). PENDIENTE (COLA): certificadas, pasaporte y tradein al núcleo. Detalle: SaaS/CADENA.md. Prueba: SaaS/pruebas/g209p1…p6.
 
-## ⛓️ G211 🛠️ arreglos de la revisión de las 6 apps (3.115 · bd 3.02 · función 2.5, núcleo 4.13)
+## ⛓️ G211 🛠️ arreglos de la revisión de las 6 apps (3.116 · bd 3.02 · función 2.5, núcleo 4.14)
 - cfx_negocio_rubro_app = taller · cfx_aviso_cliente_app (cuenta cliente por teléfono → /t/?s=…) · función servidor 2.5 = POST sin acción solo cron/servicio/sesión (cron.sql bt-push manda la clave). Pruebas g211p1…p6. Detalle: docs/CADENA-G211.md (en el CM).
 
 ## ⛓️ G210 🚀 lanzamiento de módulos uno a uno (3.114 · bd 3.01, núcleo 4.12)
