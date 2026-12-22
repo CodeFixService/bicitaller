@@ -1,6 +1,6 @@
 {
-  "version": "3.123",
-  "bd": "3.05",
+  "version": "3.124",
+  "bd": "3.06",
   "funcion": "2.6",
-  "notas": "⚙️ Funcionamiento: el buscador ya no muestra opciones que no están en tu menú."
+  "notas": "🔐 Ingreso más claro y página de términos · 🙈 Compras recurrentes solo la ve quien ya la usa."
 }
