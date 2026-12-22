@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#16a34a">
+<meta name="description" content="BiciTaller, de CodeFix (Chile): reservas y gestión para talleres de bicicletas. Ingresa con tu cuenta de BiciTaller.">
 <title>BiciTaller</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -34,13 +35,14 @@
     <h2>Iniciar sesión</h2>
     <form id="fEntrar">
       <label for="eEmail">Correo</label><input id="eEmail" type="email" autocomplete="email" required>
-      <label for="ePass">Contraseña</label><input id="ePass" type="password" autocomplete="current-password" required>
+      <label for="ePass">Contraseña de <span data-app>BiciTaller</span></label><input id="ePass" type="password" autocomplete="current-password" required>
       <div class="btns"><button type="submit" class="block" id="bEntrar">Entrar</button></div>
       <p class="err" id="eErr"></p>
     </form>
     <p class="muted" style="text-align:center;margin:8px 0 0"><a href="#" id="aOlvide">¿Olvidaste tu contraseña?</a></p>
     <div class="btns" style="margin-top:16px"><a class="btn alt" href="n/#taller">🔧 Crear cuenta de taller gratis</a><a class="btn ghost" href="d/">🗺️ Buscar taller</a></div>
     <p class="sub" style="text-align:center;margin-top:10px">¿Eres ciclista? Busca tu taller, reserva tu hora y crea tu cuenta desde su página.</p>
+    <p class="sub" style="text-align:center;margin:10px 0 0" id="eQuien"><span data-app>BiciTaller</span> es un servicio de <b>CodeFix</b> (Chile). Usa la contraseña de tu cuenta de aquí, no la de tu correo.<br><a href="legal/">Términos y privacidad</a></p>
   </section>
 
   <section class="card hidden" id="vOlvide">
@@ -70,7 +72,7 @@
   const ver = (id) => ['vEntrar', 'vOlvide', 'vNueva'].forEach((v) => $(v).classList.toggle('hidden', v !== id));
   App.cargarPublica().then((p) => {
     App.colorApp();
-    if (p.textos.app_nombre) { $('nombreApp').textContent = p.textos.app_nombre; document.title = p.textos.app_nombre; }
+    if (p.textos.app_nombre) { $('nombreApp').textContent = p.textos.app_nombre; document.title = p.textos.app_nombre; document.querySelectorAll('[data-app]').forEach((x) => { x.textContent = p.textos.app_nombre; }); }
     if (p.textos.app_lema) $('lema').textContent = p.textos.app_lema;
   });
   App.pie();

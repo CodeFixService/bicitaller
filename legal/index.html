@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#16a34a">
+<meta name="description" content="Términos de uso y política de privacidad de BiciTaller, un servicio de CodeFix (Chile).">
+<title>Términos y privacidad · BiciTaller</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../shared/app.css">
+<link rel="stylesheet" href="../shared/tema.css">
+<style>
+  main { max-width: 760px; }
+  #textos h2 { margin-top: 26px; }
+  #textos h3 { margin: 16px 0 4px; font-size: 16px; }
+  #textos p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+</style>
+<script src="../shared/errores.js"></script>
+<script src="../shared/seguro.js"></script>
+</head>
+<body>
+<main>
+  <article class="card">
+    <p><a href="../">← Volver a BiciTaller</a></p>
+    <h1 style="font-size:22px">Términos y privacidad</h1>
+    <p class="muted">BiciTaller es un servicio de <span data-cfx-empresa>CodeFix (Chile)</span>. Contacto: chat de soporte de la app.</p>
+    <!-- G217: los textos salen del núcleo (nucleo/ayuda-mas.js), los mismos que se aceptan dentro de la app. -->
+    <div id="textos"><p>Cargando…</p></div>
+  </article>
+</main>
+<script src="../shared/iconos.js"></script>
+<script src="../shared/empresa.js"></script>
+<script src="../shared/ayuda.js"></script>
+<script>
+  CFX_LEGAL.html('taller').then(function (t) {
+    document.getElementById('textos').innerHTML = '<p class="muted">' + t.vigencia + '</p><h2 id="terminos">📄 Términos y condiciones</h2>' + t.terminos +
+      '<h2 id="privacidad">🔒 Política de privacidad</h2>' + t.privacidad;
+    if (/^#(terminos|privacidad)$/.test(location.hash)) document.querySelector(location.hash).scrollIntoView();
+  }).catch(function (e) {
+    window.CFX_ERRORES && CFX_ERRORES.falla(e, 'legal');
+    document.getElementById('textos').innerHTML = '<p>No se pudieron cargar los textos. Revisa tu conexión y vuelve a abrir esta página.</p>';
+  });
+</script>
+</body>
+</html>
