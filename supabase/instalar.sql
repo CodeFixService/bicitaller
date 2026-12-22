@@ -16,7 +16,7 @@ create or replace function public.admin_email() returns text
 language sql immutable as $$ select 'juanjosuecastilloloyola@gmail.com'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.08'::text $$;
+language sql immutable as $$ select '3.09'::text $$;
 
 -- Teléfono normalizado (solo números; celulares chilenos con 56 adelante).
 create or replace function public.tel_norm(t text) returns text
@@ -16328,11 +16328,19 @@ language sql stable security definer set search_path = '' as $$ select (now() at
 revoke all on function public.caja_hoy(uuid) from public, anon, authenticated;
 
 -- 🛒 Venta de mostrador (sin orden): repuestos/accesorios/servicios. Baja el stock si tiene 📦.
-create or replace function public.taller_caja_vender(p_items jsonb, p_medio text, p_nombre text) returns uuid
+-- G220: el id puede nacer en el teléfono (taller_venta_guardar): repetir el mismo id no la cobra dos veces. Cada ítem guarda "bajo" = lo que
+-- de verdad bajó del stock (vendiste 5 y quedaban 3 → 3), así al anular vuelve justo eso.
+create or replace function public._taller_vender(p_id uuid, p_items jsonb, p_medio text, p_nombre text) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare tid uuid := public.taller_oficina(auth.uid()); its jsonb; tot int; st boolean; nid uuid; bajos text;
+declare tid uuid := public.taller_oficina(auth.uid()); its jsonb; tot bigint; st boolean; nid uuid := coalesce(p_id, gen_random_uuid()); bajos text; j int; c int; b int; it jsonb; ya public.caja; p record;
 begin
   if tid is null then raise exception 'Sin acceso'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(nid::text, 219));
+  select * into ya from public.caja where id = nid;
+  if ya.id is not null then
+    if ya.taller_id <> tid or ya.por is distinct from auth.uid() or ya.reserva_id is not null then raise exception 'Venta no válida'; end if;
+    return nid;
+  end if;
   if p_medio not in ('efectivo', 'transferencia', 'tarjeta') then raise exception 'Elige cómo pagó'; end if;
   if jsonb_typeof(p_items) <> 'array' then raise exception 'Ítems no válidos'; end if;
   select coalesce(jsonb_agg(jsonb_build_object('nombre', left(trim(i ->> 'nombre'), 100), 'cant', greatest(coalesce((i ->> 'cant')::int, 1), 1),
@@ -16340,23 +16348,40 @@ begin
   from jsonb_array_elements(p_items) i where trim(coalesce(i ->> 'nombre', '')) <> '';
   if jsonb_array_length(its) = 0 then raise exception 'Agrega lo que vendiste'; end if;
   if jsonb_array_length(its) > 50 then raise exception 'Máximo 50 ítems por venta'; end if;
-  select coalesce(sum((i ->> 'cant')::int * (i ->> 'precio')::int), 0) into tot from jsonb_array_elements(its) i;
+  select coalesce(sum((e ->> 'cant')::bigint * (e ->> 'precio')::bigint), 0) into tot from jsonb_array_elements(its) e;
+  if tot > 2000000000 then raise exception 'El monto es demasiado alto'; end if;
   st := public.taller_tiene('stock');
-  insert into public.caja (taller_id, fecha, medio, total, items, nombre, stock, por)
-  values (tid, public.caja_hoy(tid), p_medio, tot, its, left(trim(coalesce(p_nombre, '')), 80), st, auth.uid()) returning id into nid;
   if st then
-    with uso as (select lower(trim(i ->> 'nombre')) n, sum((i ->> 'cant')::int) c from jsonb_array_elements(its) i group by 1),
-    bajo as (
-      update public.repuestos p set stock = greatest(p.stock - u.c, 0), updated_at = now()
-      from uso u where p.taller_id = tid and lower(trim(p.nombre)) = u.n
-      returning p.nombre, p.stock, p.minimo, p.stock + u.c antes)
-    select string_agg(nombre, ', ') into bajos from bajo where minimo > 0 and stock <= minimo and antes > minimo;
-    if bajos is not null then
-      perform public.avisar_taller(tid, '📦 Se está acabando: ' || left(bajos, 80), 'Toca para armar el pedido a tu proveedor', '/taller/#mas/stock');
-    end if;
+    -- Siempre en el mismo orden (id): dos ventas a la vez no se traban.
+    perform 1 from public.repuestos r where r.taller_id = tid and lower(trim(r.nombre)) in (select lower(trim(e ->> 'nombre')) from jsonb_array_elements(its) e) order by r.id for update;
+    for j in 0 .. jsonb_array_length(its) - 1 loop
+      it := its -> j; c := (it ->> 'cant')::int; b := null;
+      for p in select r.id, r.nombre, r.stock, r.minimo from public.repuestos r where r.taller_id = tid and lower(trim(r.nombre)) = lower(trim(it ->> 'nombre')) order by r.id loop
+        b := greatest(coalesce(b, 0), least(p.stock, c));
+        update public.repuestos set stock = greatest(p.stock - c, 0), updated_at = now() where id = p.id;
+        if p.minimo > 0 and p.stock > p.minimo and p.stock - c <= p.minimo then bajos := concat_ws(', ', bajos, p.nombre); end if;
+      end loop;
+      its := jsonb_set(its, array[j::text, 'bajo'], to_jsonb(coalesce(b, 0)));
+    end loop;
+  end if;
+  insert into public.caja (id, taller_id, fecha, medio, total, items, nombre, stock, por)
+  values (nid, tid, public.caja_hoy(tid), p_medio, tot, its, left(trim(coalesce(p_nombre, '')), 80), st, auth.uid());
+  if bajos is not null then
+    perform public.avisar_taller(tid, '📦 Se está acabando: ' || left(bajos, 80), 'Toca para armar el pedido a tu proveedor', '/taller/#mas/stock');
   end if;
   return nid;
 end $$;
+create or replace function public.taller_caja_vender(p_items jsonb, p_medio text, p_nombre text) returns uuid
+language sql security definer set search_path = '' as $$ select public._taller_vender(null, p_items, p_medio, p_nombre) $$;
+create or replace function public.taller_venta_guardar(p_id uuid, p_items jsonb, p_medio text, p_nombre text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_id is null then raise exception 'Falta el id de la venta'; end if;
+  return public._taller_vender(p_id, p_items, p_medio, p_nombre);
+end $$;
+revoke all on function public._taller_vender(uuid, jsonb, text, text) from public, anon, authenticated;
+revoke all on function public.taller_venta_guardar(uuid, jsonb, text, text) from public, anon;
+grant execute on function public.taller_venta_guardar(uuid, jsonb, text, text) to authenticated;
 
 -- 💵 Cobrar una orden lista (o ya entregada sin cobrar): a pagar = total − abono. Si estaba lista, queda 🎉 entregada.
 create or replace function public.taller_caja_cobrar(p_reserva uuid, p_medio text) returns jsonb
@@ -16408,7 +16433,7 @@ begin
   if k.id is null then raise exception 'Cobro no encontrado'; end if;
   if k.stock then
     update public.repuestos p set stock = p.stock + u.c, updated_at = now()
-    from (select lower(trim(i ->> 'nombre')) n, sum((i ->> 'cant')::int) c from jsonb_array_elements(k.items) i group by 1) u
+    from (select lower(trim(i ->> 'nombre')) n, sum(coalesce((i ->> 'bajo')::int, (i ->> 'cant')::int)) c from jsonb_array_elements(k.items) i group by 1) u
     where p.taller_id = tid and lower(trim(p.nombre)) = u.n;
   end if;
 end $$;

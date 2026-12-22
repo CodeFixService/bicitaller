@@ -178,11 +178,11 @@
     'taller_plan_borrar taller_plan_guardar taller_plan_orden taller_presupuesto taller_proveedor_borrar taller_proveedor_guardar taller_puntos_cfg ' +
     'taller_recordatorio_borrar taller_recordatorio_guardar taller_recordatorio_hecho taller_repuesto_borrar taller_repuesto_guardar taller_revisar ' +
     'taller_socio_borrar taller_socio_guardar taller_usada_borrar taller_usada_guardar taller_fila_guardar taller_fila_borrar ' +
-    'taller_caja_vender taller_devuelto taller_en_camino taller_ingreso_nueva taller_orden_nueva taller_plan_usar taller_puntos_canjear taller_reserva_manual ' +
+    'taller_caja_vender taller_venta_guardar taller_devuelto taller_en_camino taller_ingreso_nueva taller_orden_nueva taller_plan_usar taller_puntos_canjear taller_reserva_manual ' +
     'taller_ruta_orden taller_stock_sumar').split(' '));
   const LEE = new Set(('taller_panel taller_reservas taller_clientes taller_caja taller_stock taller_trabajo taller_estado taller_cliente_bicis taller_planes taller_garantias ' +
     'taller_recordatorios taller_proveedores taller_usadas taller_pasaportes cliente_inicio cliente_bicis cliente_puntos').split(' '));
-  const ETIQUETA = { taller_caja_vender: 'Venta en caja', taller_caja_cobrar: 'Cobro en caja', taller_caja_anular: 'Anular en caja', taller_orden_nueva: 'Orden nueva',
+  const ETIQUETA = { taller_caja_vender: 'Venta en caja', taller_venta_guardar: 'Venta en caja', taller_caja_cobrar: 'Cobro en caja', taller_caja_anular: 'Anular en caja', taller_orden_nueva: 'Orden nueva',
     taller_ingreso_nueva: 'Ingreso nuevo', taller_reserva_manual: 'Reserva', taller_stock_sumar: 'Stock', taller_fila_guardar: 'Catálogo / agenda', taller_fila_borrar: 'Borrar (catálogo / agenda)' };
   const COLA = () => (colaUid && global.CFX_COLA) || null;
   let colaUid = null, avisoViejo = 0;

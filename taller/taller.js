@@ -2478,10 +2478,30 @@
     };
   }
 
+  // G220 🧠 El asistente cobra ventas de mostrador (taller_venta_guardar: el mismo id nunca se cobra dos veces). El mecánico no: igual que en la Caja.
+  function conectarIA() {
+    if (!window.CFX_IA || !window.CFX_IA.ejecutor) return;
+    const MEC = P.puesto === 'mecanico'; let t0 = 0;
+    const refrescar = () => { if (ST) cargarStock().catch(() => null); if (document.getElementById('kCaja')) verCaja(); };
+    window.CFX_IA.ejecutor({ soloHoy: true,
+      preparar: async () => { if (MEC || !tiene('stock') || (ST && Date.now() - t0 < 60000)) return; t0 = Date.now(); await cargarStock(); },
+      productos: () => (MEC ? [] : servicios.filter((x) => x.activo).map((x) => ({ id: 's:' + x.id, nombre: x.nombre, precio: +x.precio || 0, stock: null })).concat(ST ? ST.repuestos.map((x) => ({ id: 'r:' + x.id, nombre: x.nombre, precio: +x.precio || 0, stock: +x.stock || 0 })) : [])),
+      medios: { venta: [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['tarjeta', 'Tarjeta']] },
+      guardar: MEC ? {} : { venta: async (o) => {
+        const its = o.lineas.map((l) => ({ nombre: String(l.nombre).trim().slice(0, 100), cant: l.cant, precio: l.precio }));
+        try { await rpc('taller_venta_guardar', { p_id: o.id, p_items: its, p_medio: o.medio, p_nombre: o.cliente ? o.cliente.nombre : o.noEsta || '' }); }
+        catch (e) { if (e.cola) return { cola: true }; throw /no existe public|could not find|does not exist|schema cache|falta instalar/i.test(e.message || '') ? new Error('Falta actualizar la base de datos de la app. Por ahora cóbrala en 💵 Caja.') : e; }
+        refrescar(); return { fijo: P.dueno ? '' : 'Si te equivocaste, el dueño del taller la anula en 💵 Caja.' };
+      } },
+      deshacer: async (o) => { try { await rpc('taller_caja_anular', { p_id: o.id }); } catch (e) { if (!e.cola) throw e; } refrescar(); },
+      no: Object.assign({ gasto: 'Aquí no se anotan gastos: la caja del taller es solo de cobros.', fiado: 'La caja del taller no lleva fiados.', abono: 'El abono o pago de una orden se cobra en 💵 Caja → Por cobrar.' }, MEC ? { venta: 'Las ventas las anota la oficina o el dueño del taller.' } : {}) });
+  }
+
   /* ---------- Inicio ---------- */
   try { await Promise.all([cargarPanel(), cargarCatalogo()]); }
   catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   $('cargando').classList.add('hidden');
+  conectarIA();
   App.campana($('campana'));
   App.chatBoton($('chatBtn'));
   App.pie();
