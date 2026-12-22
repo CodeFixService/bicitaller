@@ -16969,6 +16969,8 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.cfx_giftcards_yo_app(), public.cfx_giftcards_modulo_app(uuid), public.cfx_giftcards_vendida_app(uuid, text) from public, anon, authenticated;
 do $$ begin perform public.cfx_modulos_fichas(array['presupuesto', 'aviso_lista', 'mantencion', 'stock', 'certificadas', 'tradein', 'pasaporte', 'domicilio', 'garantias', 'plan_mant', 'resenas', 'promos', 'estudio', 'suscripciones', 'puntos', 'cierre_caja', 'contador', 'giftcards', 'ia', 'encargos', 'ficha', 'tallas', 'arriendos', 'ofertas'], array['presupuesto', 'aviso_lista', 'garantias']); end $$;  -- G209 f: + 💬 ofertas (llega APAGADO)  -- G209 e: + 📅 arriendos (llega APAGADO)  -- G209 d: + 📋 ficha + 📏 tallas (llegan APAGADOS) · G209 c: + 📦 encargos (llega APAGADO)  -- G205 b: + 🧮 contador · G205 d: + 🎁 giftcards · G208: + 🧠 ia (llegan APAGADOS)
+-- G217 🙈 🔁 suscripciones (Compras recurrentes) se confunde con 🔁 Plan de mantención: oculta de fábrica (no se borra; quien la tiene o la usó la sigue viendo y cobrando). Josué la muestra en CM → 🧩 Módulos → 👁️ Mostrar.
+do $$ begin perform public.cfx_modulos_ocultos_fabrica(array['suscripciones']); end $$;
 -- G210 🚀 Clasificación de fábrica de esta app (solo PROPUESTA: la aplica Josué con 🧹 en CM → 🧩 Módulos → 🚀 Lanzamientos; nada cambia solo).
 -- free = 🎁 gratis para todos · premio = ⭐ incluido en Premium · espera = se lanza uno a uno, en este orden (lo que trae plata y retiene primero).
 create or replace function public.cfx_modulos_plan_app() returns jsonb
