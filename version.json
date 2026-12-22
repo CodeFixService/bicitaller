@@ -1,6 +1,6 @@
 {
-  "version": "3.122",
-  "bd": "3.04",
+  "version": "3.123",
+  "bd": "3.05",
   "funcion": "2.5",
-  "notas": "⚙️ Funcionamiento: la app abre más rápido · ✏️ Mejoras: módulos apagados en su propia pestaña."
+  "notas": "⚙️ Funcionamiento: el buscador ya no muestra opciones que no están en tu menú."
 }
