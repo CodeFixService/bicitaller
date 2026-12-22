@@ -102,7 +102,8 @@
   async function cargar() {
     D = await rpc('cliente_inicio');
     const t = D.taller;
-    App.tema(D.premium && yo.color ? yo.color : t.color); App.pintarLogo($('hLogo'), D.premium && yo.foto ? { logo: yo.foto, icono: t.icono } : t); App.pintarLogo($('tLogo'), t);
+    App.tema((App.cuenta || yo).color || t.color);  // G225 #23: el color propio es gratis (G185 c)
+    App.pintarLogo($('hLogo'), D.premium && yo.foto ? { logo: yo.foto, icono: t.icono } : t); App.pintarLogo($('tLogo'), t);
     $('hNombre').textContent = t.nombre; $('tNombre').textContent = t.nombre;
     $('tNota').innerHTML = App.nota(t.nota);
     $('tDir').textContent = [t.direccion, t.comuna].filter(Boolean).join(', ');

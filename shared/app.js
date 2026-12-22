@@ -262,7 +262,7 @@
     if (!c) { location.replace(ROOT + 'index.html?volver=' + encodeURIComponent(location.pathname + location.hash)); return new Promise(() => {}); }
     if (c.suspendido) { document.body.innerHTML = '<main><div class="card"><h2>Cuenta suspendida</h2><p class="muted">Contacta al administrador.</p><button onclick="App.salir()">Salir</button></div></main>'; return new Promise(() => {}); }
     if (roles && !roles.includes(c.rol)) { location.replace(ROOT + destino(c)); return new Promise(() => {}); }
-    if (c.taller && c.taller.color) tema(c.taller.color);
+    tema((c.rol === 'cliente' && c.color) || (c.taller && c.taller.color));  // G225 #23: el color propio del cliente manda (sin parpadeo)
     usarCola(c);  // G199 📴 bandeja sin internet de esta cuenta
     // Núcleo (ayuda.js): cabecera común [campana][FREE/PRO][foto], menú de la cuenta, ayuda y sensación Premium.
     const adm = c.rol === 'admin' || c.rol === 'socio';
