@@ -61,7 +61,7 @@
   await App.cargarPublica();
   let g;
   const cargar = async () => {
-    try { g = await App.rpc('garantia_ver', { p_token: token }); } catch (e) { $('cargando').textContent = '⚠️ ' + e.message; return; }
+    try { g = await App.rpc('garantia_ver', { p_token: token }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'g'); $('cargando').textContent = '⚠️ ' + e.message; return; }
     if (!g) { $('cargando').textContent = 'Esta garantía ya no está activa.'; return; }
     pintar();
   };
@@ -97,7 +97,7 @@
       if (!x.ok) throw new Error(x.error);
       App.toast('🔔 Listo: le avisamos al taller');
       await cargar();
-    } catch (e) { App.toast(e.message); }
+    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'g'); App.toast(e.message); }
     $('bUsar').disabled = false;
   };
   await cargar();

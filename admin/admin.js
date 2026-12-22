@@ -39,7 +39,7 @@
     let r;
     pub = await App.cargarPublica();
     try { r = await rpc('admin_resumen'); }
-    catch (e) { $('v-resumen').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); $('v-resumen').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     $('v-resumen').innerHTML =
       '<div class="stats">' +
       [['🚲 Talleres', r.talleres], ['⭐ Talleres Premium', r.talleres_premium], ['🟢 Activos 7 días', r.talleres_activos_7d], ['⏳ Vencen en 7 días', r.por_vencer],
@@ -65,7 +65,7 @@
   $('rQR').onclick = () => App.verQR({ url: linkRegistro, titulo: 'QR para crear cuentas', archivo: 'bicitaller-registro.gif',
     afiche: { titulo: '🚲 BiciTaller', texto: '¿Tienes un taller? Crea tu cuenta gratis y recibe reservas online. ¿Eres ciclista? Encuentra tu taller y reserva tu hora.' } });
   async function cargarTalleres() {
-    try { talleres = await rpc('admin_talleres'); } catch (e) { $('tLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { talleres = await rpc('admin_talleres'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); $('tLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     pintarTalleres();
   }
   // QA 1.8.24: barra universal (núcleo filtro.js) en vez del buscador + botones de filtro.
@@ -112,7 +112,7 @@
     if (dias === 0 && !await confirmar('¿Quitar el Premium a este taller? Vuelve a la versión gratis.')) return;
     const motivo = await pedirMotivo(dias ? 'Dar ' + dias + ' días de Premium' : 'Quitar el Premium'); if (socio && !motivo) return;
     try { await rpc('admin_premium', { p_tipo: 'taller', p_id: s.dataset.prem, p_dias: dias, p_motivo: motivo }); App.sb.functions.invoke('servidor').catch(() => {}); toast(dias ? '⭐ +' + dias + ' días' : 'Premium quitado'); cargarTalleres(); }
-    catch (err) { toast(err.message); }
+    catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'admin'); toast(err.message); }
   };
   $('tLista').onclick = async (e) => {
     const ch = e.target.closest('[data-chat]'); if (ch) { App.abrirChat(ch.dataset.chat, null, ch.dataset.n); return; }
@@ -121,13 +121,13 @@
     if (dl) {
       if (!await confirmar('¿ELIMINAR "' + dl.dataset.n + '" con todo: equipo, clientes con cuenta, reservas y comprobantes?\nNo se puede deshacer.', 'Sí, eliminar todo')) return;
       const motivo = await pedirMotivo('Eliminar el taller "' + dl.dataset.n + '"'); if (socio && !motivo) return;
-      try { const r = await App.borrarCuenta('taller', dl.dataset.del, motivo); toast('🗑️ Taller eliminado (' + r.borrados + ' cuentas)'); cargarTalleres(); } catch (err) { toast(err.message); }
+      try { const r = await App.borrarCuenta('taller', dl.dataset.del, motivo); toast('🗑️ Taller eliminado (' + r.borrados + ' cuentas)'); cargarTalleres(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'admin'); toast(err.message); }
       return;
     }
     const b = e.target.closest('[data-susp]'); if (!b) return;
     if (b.dataset.s === '1' && !await confirmar('¿Suspender el taller? Ni el taller ni su equipo podrán entrar y su página se cierra.')) return;
     const motivo = await pedirMotivo(b.dataset.s === '1' ? 'Suspender el taller' : 'Reactivar el taller'); if (socio && !motivo) return;
-    try { await rpc('admin_suspender', { p_tipo: 'taller', p_id: b.dataset.susp, p_suspender: b.dataset.s === '1', p_motivo: motivo }); cargarTalleres(); } catch (err) { toast(err.message); }
+    try { await rpc('admin_suspender', { p_tipo: 'taller', p_id: b.dataset.susp, p_suspender: b.dataset.s === '1', p_motivo: motivo }); cargarTalleres(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'admin'); toast(err.message); }
   };
   if (!socio) $('nCrear').onclick = async () => {
     const b = $('nCrear'); $('nErr').textContent = '';
@@ -142,7 +142,7 @@
         (d.telefono ? '<a class="btn" target="_blank" rel="noopener" href="' + App.wa(d.telefono, msg) + '">📲 Enviar por WhatsApp</a>' : '') + '</div>');
       ['nTaller', 'nDueno', 'nEmail', 'nTel'].forEach((k) => { $(k).value = ''; }); $('nPass').value = App.clave();
       cargarTalleres();
-    } catch (e) { $('nErr').textContent = e.message; }
+    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); $('nErr').textContent = e.message; }
     b.disabled = false; b.textContent = 'Crear taller';
   };
 
@@ -162,14 +162,14 @@
         modal('<h2>✅ Cuenta creada</h2><pre class="link" style="white-space:pre-wrap;font:inherit">' + esc(msg) + '</pre><div class="btns"><button class="ghost" data-cerrar>Cerrar</button>' +
           (x.telefono ? '<a class="btn" target="_blank" rel="noopener" href="' + App.wa(x.telefono, msg) + '">📲 WhatsApp</a>' : '') + '</div>');
         cargarTalleres();
-      } catch (err) { d.querySelector('#uErr').textContent = err.message; }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'admin'); d.querySelector('#uErr').textContent = err.message; }
     };
   }
 
   /* ---------- Usuarios (clientes y equipo) ---------- */
   let clientes = [];
   async function cargarClientes() {
-    try { clientes = await rpc('admin_clientes'); } catch (e) { $('cLista').innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
+    try { clientes = await rpc('admin_clientes'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); $('cLista').innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
     pintarClientes();
   }
   function pintarClientes() {
@@ -203,7 +203,7 @@
         else await rpc('admin_premium', { p_tipo: 'cliente', p_id: s.dataset.cp, p_dias: +v, p_motivo: motivo });
       }
       toast('Listo'); cargarClientes();
-    } catch (err) { toast(err.message); }
+    } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'admin'); toast(err.message); }
   };
 
   // Menú de la cuenta (núcleo) → Mi perfil.
@@ -245,7 +245,7 @@
         for (const [k, val] of cambios) await rpc('admin_config_guardar', { p_clave: k, p_valor: val, p_motivo: motivo });
         pub = await App.cargarPublica(); toast('⚖️ Reglas guardadas');
         $('rCerrado').classList.toggle('hidden', String((pub.config || {}).registro_talleres) !== '0');
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); toast(e.message); }
     };
   }
 
@@ -269,7 +269,7 @@
         const b64u = (u) => btoa(String.fromCharCode.apply(null, u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         await rpc('admin_push_claves', { p_publica: b64u(raw), p_privada: jwk.d });
         pub = await App.cargarPublica(); toast('🔔 Claves creadas'); verPush();
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); toast(e.message); }
     };
     // Solo si cambia la función "servidor": se pega en Supabase → Edge Functions → servidor → Code → Deploy.
     $('kF').onclick = async () => {
@@ -277,7 +277,7 @@
         const t = (await (await fetch(App.ROOT + 'supabase/functions/servidor/corto.ts?_=' + Date.now(), { cache: 'no-store' })).text()).trim();
         if (!/import|serve|Deno/.test(t)) throw new Error('no se pudo leer el código');
         await navigator.clipboard.writeText(t); toast('📋 Copiado: pégalo en Supabase → Edge Functions → servidor → Code → Deploy');
-      } catch (e) { toast('No se pudo copiar: ' + e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); toast('No se pudo copiar: ' + e.message); }
     };
     $('kP').onclick = async () => {
       const { data, error } = await App.sb.functions.invoke('servidor', { body: { accion: 'ping' } });
@@ -287,20 +287,20 @@
 
   async function verCalif() {
     let l = [];
-    try { l = await rpc('admin_calificaciones'); } catch (e) { aBody().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { l = await rpc('admin_calificaciones'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); aBody().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     aBody().innerHTML = '<div class="card"><h2>⭐ Calificaciones</h2><p class="muted" style="margin-top:0">Borra las injustas u ofensivas. Los comentarios solo los ves tú.</p><ul class="list">' +
       (l.map((q) => '<li><div class="grow"><span class="stars">' + App.estrellas(q.estrellas) + '</span> ' + (q.autor === 'cliente' ? esc(q.cliente) + ' → ' + esc(q.taller) : esc(q.taller) + ' → ' + esc(q.cliente)) +
         (q.comentario ? '<div class="sub">“' + esc(q.comentario) + '”</div>' : '') + '<div class="sub">' + App.fHora(q.created_at) + '</div></div>' + '<button class="small danger" data-x="' + q.id + '">Borrar</button>' + '</li>').join('') || '<li class="muted">Sin calificaciones.</li>') + '</ul></div>';
     aBody().onclick = async (e) => {
       const b = e.target.closest('[data-x]'); if (!b || !await confirmar('¿Borrar la calificación?')) return;
       const motivo = await pedirMotivo('Borrar una calificación'); if (socio && !motivo) return;
-      try { await rpc('admin_calificacion_borrar', { p_id: b.dataset.x, p_motivo: motivo }); verCalif(); } catch (err) { toast(err.message); }
+      try { await rpc('admin_calificacion_borrar', { p_id: b.dataset.x, p_motivo: motivo }); verCalif(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'admin'); toast(err.message); }
     };
   }
 
   async function verRegistro() {
     let l = [];
-    try { l = await rpc('admin_auditoria'); } catch (e) { aBody().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { l = await rpc('admin_auditoria'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); aBody().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     aBody().innerHTML = '<div class="card"><ul class="list">' + (l.map((a) => '<li><div class="grow"><b>' + esc(a.accion) + '</b> ' +
       (a.quien_rol === 'socio' ? '<span class="pill info">👥 ' + esc(a.quien_nombre) + '</span> ' : '') + '<span class="sub">' + esc(a.detalle) + '</span></div><span class="sub">' + App.fHora(a.created_at) + '</span></li>').join('') ||
       '<li class="muted">Sin registros.</li>') + '</ul></div>';
@@ -310,7 +310,7 @@
   // Socios: solo el administrador los crea, suspende o elimina.
   async function verSocios() {
     let l = [];
-    try { l = await rpc('admin_socios'); } catch (e) { aBody().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { l = await rpc('admin_socios'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); aBody().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     aBody().innerHTML = '<div class="card"><h2>👥 Socios</h2><p class="muted" style="margin-top:0">Un socio entra a este mismo panel y ve todo: talleres, usuarios, pagos y ajustes. ' +
       'Puede chatear con los talleres y aprobar o rechazar pagos. <b>No puede crear</b> talleres ni usuarios, ni cambiar los links de pago, avisos o limpieza. ' +
       'Cada cambio o eliminación que haga (Premium, suspender, eliminar talleres o usuarios, planes, reglas, textos) le pide un <b>motivo</b>: te llega como aviso y queda en 📜 Registro.</p><ul class="list">' +
@@ -332,7 +332,7 @@
         modal('<h2>✅ Socio creado</h2><pre class="link" style="white-space:pre-wrap;font:inherit">' + esc(msg) + '</pre><div class="btns"><button class="ghost" data-cerrar>Cerrar</button>' +
           (d.telefono ? '<a class="btn" target="_blank" rel="noopener" href="' + App.wa(d.telefono, msg) + '">📲 Enviar por WhatsApp</a>' : '') + '</div>');
         verSocios();
-      } catch (e) { $('soErr').textContent = e.message; b.disabled = false; b.textContent = 'Crear socio'; }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); $('soErr').textContent = e.message; b.disabled = false; b.textContent = 'Crear socio'; }
     };
     aBody().onclick = async (e) => {
       const ss = e.target.closest('[data-ss]'), sd = e.target.closest('[data-sd]');
@@ -342,7 +342,7 @@
           if (!await confirmar('¿Eliminar al socio "' + sd.dataset.n + '"? Ya no podrá entrar. El registro de sus cambios se mantiene.', 'Sí, eliminar')) return;
           await App.borrarCuenta('perfil', sd.dataset.sd); toast('🗑️ Socio eliminado'); verSocios();
         }
-      } catch (err) { toast(err.message); }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'admin'); toast(err.message); }
     };
   }
 
@@ -356,7 +356,7 @@
       '<div class="btns"><button class="danger" id="uS">Cerrar sesión</button></div>';
     window.CFX_PERFIL.montar($('uPerfil'), { alGuardar: async () => { Object.assign(yo, App.cuenta); pub = await App.cargarPublica(); } });
     if ($('uSopG')) $('uSopG').onclick = async () => {
-      try { await rpc('admin_config_guardar', { p_clave: 'soporte_whatsapp', p_valor: $('uSopT').value.trim() }); pub = await App.cargarPublica(); toast('💾 Guardado'); } catch (e) { toast(e.message); }
+      try { await rpc('admin_config_guardar', { p_clave: 'soporte_whatsapp', p_valor: $('uSopT').value.trim() }); pub = await App.cargarPublica(); toast('💾 Guardado'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'admin'); toast(e.message); }
     };
     $('uS').onclick = () => App.salir();
   }

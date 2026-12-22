@@ -85,7 +85,7 @@
     e.preventDefault();
     const b = $('bEntrar'); $('eErr').textContent = ''; b.disabled = true; b.textContent = 'Entrando…';
     try { seguir(await App.entrar($('eEmail').value, $('ePass').value)); }
-    catch (err) { $('eErr').textContent = err.message; b.disabled = false; b.textContent = 'Entrar'; }
+    catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'inicio'); $('eErr').textContent = err.message; b.disabled = false; b.textContent = 'Entrar'; }
   };
   $('aOlvide').onclick = (e) => { e.preventDefault(); $('oEmail').value = $('eEmail').value; ver('vOlvide'); };
   $('bVolver').onclick = () => ver('vEntrar');

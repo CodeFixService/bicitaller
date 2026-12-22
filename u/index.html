@@ -63,7 +63,7 @@
   if (token.length < 20) { $('cargando').textContent = 'Enlace no válido. Pídele al taller el link de la bici.'; return; }
   await App.cargarPublica();
   let b;
-  try { b = await App.rpc('usada_ver', { p_token: token }); } catch (e) { $('cargando').textContent = '⚠️ ' + e.message; return; }
+  try { b = await App.rpc('usada_ver', { p_token: token }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'u'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   if (!b) { $('cargando').textContent = 'Esta bici ya no está publicada.'; return; }
   const t = b.taller, E = CFX_FABRICA.INF_EST, vendida = b.estado === 'vendida';
   document.title = b.titulo + ' · ' + t.nombre;

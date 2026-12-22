@@ -100,7 +100,7 @@
   let resp = {};  // G59 respuestas del presupuesto (posición del ítem → si/no)
   async function cargar() {
     // G98 ⚡ reserva_mp_revisar = reserva_ver + (si abrió Mercado Pago y espera el abono) pregunta a Mercado Pago.
-    try { r = await App.rpc('reserva_mp_revisar', { p_token: token }); } catch (e) { $('cargando').textContent = '⚠️ ' + e.message; return; }
+    try { r = await App.rpc('reserva_mp_revisar', { p_token: token }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); $('cargando').textContent = '⚠️ ' + e.message; return; }
     if (!r) { $('cargando').textContent = 'No encontramos esta reserva.'; return; }
     pintar();
   }
@@ -150,17 +150,17 @@
           const x = await App.rpc('reserva_mp_pagar', { p_token: token, p_volver: location.origin + location.pathname + '?t=' + encodeURIComponent(token) + '&mp=1', ...(bt.dataset.mp === 'flow' ? { p_medio: 'flow' } : {}) });
           if (!x || !x.ok) throw new Error((x && x.error) || 'No se pudo abrir el pago');
           location.href = x.url;
-        } catch (err) { $('cErr').textContent = err.message; bt.disabled = false; }
+        } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'r'); $('cErr').textContent = err.message; bt.disabled = false; }
       }; });
       // Volvió de Mercado Pago: revisa cada 8 s hasta que se confirme (el servidor también revisa cada 1 min).
       if (r.mp && new URLSearchParams(location.search).get('mp')) sondeo = setInterval(async () => {
-        try { const n = await App.rpc('reserva_mp_revisar', { p_token: token }); if (n && n.estado !== r.estado) { r = n; pintar(); } } catch (e) { /* sin red */ }
+        try { const n = await App.rpc('reserva_mp_revisar', { p_token: token }); if (n && n.estado !== r.estado) { r = n; pintar(); } } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); /* sin red */ }
       }, 8000);
       $('fComp').onchange = async (ev) => {
         const f = ev.target.files[0]; if (!f) return;
         $('cErr').textContent = '';
         try { imagen = await App.comprimirComprobante(f); $('prev').innerHTML = '<img alt="Comprobante" src="' + imagen + '">'; $('bEnviar').classList.remove('hidden'); }
-        catch (err) { $('cErr').textContent = err.message; }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'r'); $('cErr').textContent = err.message; }
       };
       $('bEnviar').onclick = async () => {
         const bt = $('bEnviar'); bt.disabled = true; bt.textContent = 'Enviando…';
@@ -169,7 +169,7 @@
           if (!x.ok) throw new Error(x.error);
           App.sb.functions.invoke('servidor').catch(() => {});
           App.toast('🧾 Comprobante enviado'); cargar();
-        } catch (err) { $('cErr').textContent = err.message; bt.disabled = false; bt.textContent = 'Enviar comprobante'; }
+        } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'r'); $('cErr').textContent = err.message; bt.disabled = false; bt.textContent = 'Enviar comprobante'; }
       };
     } else if (r.estado === 'en_revision') {
       b.innerHTML = '<div class="aviso"><div class="grow">🧾 Recibimos tu comprobante. El taller lo revisa y tu hora queda <b>apartada</b> mientras tanto. ' +
@@ -250,7 +250,7 @@
         if (pend.some(([, i]) => !resp[i])) { App.toast('Elige Sí o No en cada arreglo'); return; }
         $('presEnviar').disabled = true;
         try { const x = await App.rpc('reserva_presupuesto', { p_token: token, p_resp: resp }); if (!x.ok) throw new Error(x.error); App.toast('✅ Respuesta enviada al taller'); resp = {}; cargar(); }
-        catch (e) { App.toast(e.message); }
+        catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); App.toast(e.message); }
         $('presEnviar').disabled = false;
       };
     }
@@ -294,7 +294,7 @@
       $('bCal').onclick = async () => {
         if (!n) { App.toast('Elige las estrellas'); return; }
         try { const x = await App.rpc('reserva_calificar', { p_token: token, p_estrellas: n, p_comentario: $('calTxt').value }); if (!x.ok) throw new Error(x.error); App.toast('¡Gracias! ⭐'); cargar(); pedirGoogle(x.google); }
-        catch (err) { App.toast(err.message); }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'r'); App.toast(err.message); }
       };
     }
 
@@ -305,7 +305,7 @@
     if (['por_pagar', 'en_revision', 'confirmada', 'recibida', 'en_reparacion', 'esperando_repuesto', 'lista'].includes(r.estado)) {
       sondeo = setInterval(async () => {
         if (document.hidden) return;
-        try { const n = await App.rpc('reserva_ver', { p_token: token }); if (n && (n.estado !== r.estado || n.abono_estado !== r.abono_estado || n.total !== r.total || n.fotos_n !== r.fotos_n || JSON.stringify(n.checklist) !== JSON.stringify(r.checklist) || JSON.stringify(n.items) !== JSON.stringify(r.items))) { r = n; pintar(); } } catch (e) { /* sin red */ }
+        try { const n = await App.rpc('reserva_ver', { p_token: token }); if (n && (n.estado !== r.estado || n.abono_estado !== r.abono_estado || n.total !== r.total || n.fotos_n !== r.fotos_n || JSON.stringify(n.checklist) !== JSON.stringify(r.checklist) || JSON.stringify(n.items) !== JSON.stringify(r.items))) { r = n; pintar(); } } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); /* sin red */ }
       }, 20000);
     }
   }
@@ -332,7 +332,7 @@
       if (!x.ok) throw new Error(x.error);
       App.sb.functions.invoke('servidor').catch(() => {});
       App.toast('Reserva cancelada'); cargar();
-    } catch (e) { App.toast(e.message); }
+    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); App.toast(e.message); }
   }
 
   async function reagendar() {
@@ -341,7 +341,7 @@
     let dia = null, hora = null;
     const durMin = r.minutos || null;
     let ds = [];
-    try { ds = await App.rpc('dias_libres', { p_taller: r.taller.id, p_min: durMin }); } catch (e) { d.querySelector('#rErr').textContent = e.message; return; }
+    try { ds = await App.rpc('dias_libres', { p_taller: r.taller.id, p_min: durMin }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); d.querySelector('#rErr').textContent = e.message; return; }
     const rd = d.querySelector('#rDias'), rh = d.querySelector('#rHoras');
     rd.innerHTML = ds.length ? ds.map((f) => '<button type="button" data-f="' + f + '">' + App.DIAS[App.fechaDe(f).getDay()] + '<b>' + App.fechaDe(f).getDate() + '</b></button>').join('') : '<span class="muted">Sin días disponibles.</span>';
     rd.onclick = async (e) => {
@@ -357,7 +357,7 @@
         const x = await App.rpc('reserva_reagendar', { p_token: token, p_fecha: dia, p_hora: hora });
         if (!x.ok) throw new Error(x.error);
         d.close(); App.toast('🔁 Reserva reagendada'); App.sb.functions.invoke('servidor').catch(() => {}); cargar();
-      } catch (e) { d.querySelector('#rErr').textContent = e.message; }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); d.querySelector('#rErr').textContent = e.message; }
     };
   }
 

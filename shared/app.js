@@ -62,7 +62,7 @@
   }));
   const mapas = async (raiz) => {
     const els = [...(raiz || document).querySelectorAll('.bt-mapa:not([data-listo])')]; if (!els.length) return;
-    let Lf; try { Lf = await cargarLeaflet(); } catch (e) { els.forEach((el) => { el.innerHTML = '<p class="sub" style="padding:12px">No se pudo cargar el mapa: usa "Abrir en el mapa".</p>'; }); return; }
+    let Lf; try { Lf = await cargarLeaflet(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); els.forEach((el) => { el.innerHTML = '<p class="sub" style="padding:12px">No se pudo cargar el mapa: usa "Abrir en el mapa".</p>'; }); return; }
     els.forEach((el) => {
       if (el.dataset.listo || !el.isConnected) return; el.dataset.listo = '1';
       let P = []; try { P = JSON.parse(el.dataset.pts || '[]'); } catch (e) { P = []; }
@@ -199,7 +199,7 @@
   function colaError(m) { const e = new Error(m); e.cola = true; return e; }
   async function leerGuardado(clave, fn) {
     const C = COLA(); if (!C) return q(fn());
-    let r; try { r = await C.leer('bt:' + colaUid + ':' + clave, fn); } catch (e) { throw new Error(friendly(e)); }
+    let r; try { r = await C.leer('bt:' + colaUid + ':' + clave, fn); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); throw new Error(friendly(e)); }
     if (r.viejo) {
       if (r.datos == null) throw new Error('Sin conexión. Revisa tu internet.');
       if (Date.now() - avisoViejo > 60000) { avisoViejo = Date.now(); toast('📴 Sin conexión · datos de ' + (r.hace || 'antes')); }
@@ -500,7 +500,7 @@
     el.innerHTML = '<div class="aviso" style="margin-top:12px"><div class="grow">📲 Activa las notificaciones para enterarte aunque tengas la app cerrada.</div>' +
       '<button class="small" type="button">Activar</button></div>';
     el.querySelector('button').onclick = async () => {
-      try { await activarPush(); toast('✅ Notificaciones activadas'); ofrecerPush(el); } catch (e) { toast(e.message); }
+      try { await activarPush(); toast('✅ Notificaciones activadas'); ofrecerPush(el); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); toast(e.message); }
     };
   }
 
@@ -517,7 +517,7 @@
     const d = modal('<h2>🔔 Activa las notificaciones</h2><p class="muted" style="margin-top:0">' + esc(msg) + '</p><div class="btns"><button class="ghost" data-cerrar>Ahora no</button>' +
       (!negado && !(ios && !instalada) ? '<button id="btPushSi">Activar</button>' : '') + '</div>');
     const b = d.querySelector('#btPushSi');
-    if (b) b.onclick = async () => { try { await activarPush(); toast('✅ Notificaciones activadas'); d.close(); } catch (e) { toast(e.message); } };
+    if (b) b.onclick = async () => { try { await activarPush(); toast('✅ Notificaciones activadas'); d.close(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); toast(e.message); } };
   }
 
   /* ---------- Chat (cliente ↔ taller · taller ↔ administrador) ---------- */
@@ -565,7 +565,7 @@
     async function leer() {
       if (min) { nuevos++; bdg.textContent = nuevos; bdg.classList.remove('hidden'); return; }
       let m = [];
-      try { m = await rpc('chat_leer', { p_taller: taller, p_cliente: cliente }); } catch (e) { box.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+      try { m = await rpc('chat_leer', { p_taller: taller, p_cliente: cliente }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); box.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
       box.innerHTML = m.length ? m.map((x) => '<div class="burb' + (x.mio ? ' mia' : '') + '">' + (x.imagen ? '<img src="' + x.imagen + '" alt="Foto" data-img>' : '') +
         (x.texto ? esc(x.texto) : '') + '<div class="hora">' + hace(x.created_at) + '</div></div>').join('') : '<p class="empty">Escribe el primer mensaje 👋</p>';
       box.scrollTop = box.scrollHeight;
@@ -575,7 +575,7 @@
       const t = txt.value.trim(); if (!t && !img) return;
       txt.value = '';
       try { await rpc('chat_enviar', { p_taller: taller, p_cliente: cliente, p_texto: t, p_imagen: img || null }); sb.functions.invoke('servidor').catch(() => {}); leer(); }
-      catch (e) { toast(e.message); txt.value = t; }
+      catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); toast(e.message); txt.value = t; }
     }
     const cerrar = () => { sb.removeChannel(can); w.remove(); chatAbierto = null; if (alCerrar) alCerrar(); };
     chatAbierto = { cerrar };
@@ -584,11 +584,11 @@
     w.querySelector('.chathead b').onclick = () => { if (min) w.querySelector('[data-m]').click(); };
     w.querySelector('[data-l]').onclick = async () => {
       if (!await confirmar('¿Borrar todos los mensajes de esta conversación?', 'Sí, limpiar')) return;
-      try { await rpc('chat_limpiar', { p_taller: taller, p_cliente: cliente }); leer(); } catch (e) { toast(e.message); }
+      try { await rpc('chat_limpiar', { p_taller: taller, p_cliente: cliente }); leer(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); toast(e.message); }
     };
     w.querySelector('input[type=file]').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      try { enviar(await achicar(f, 1100, 380000)); } catch (err) { toast(err.message); }
+      try { enviar(await achicar(f, 1100, 380000)); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'app'); toast(err.message); }
     };
     box.onclick = (e) => { const i = e.target.closest('[data-img]'); if (i) verImagen(i.src, 'Foto', 'foto.jpg'); };
     w.querySelector('.chatenv').onclick = () => enviar();
@@ -602,7 +602,7 @@
     window.open('https://wa.me/?text=' + encodeURIComponent(texto + ': ' + url), '_blank');
   }
   function qrImagen(url, celda) {
-    try { const qr = global.qrcode(0, 'M'); qr.addData(url); qr.make(); return qr.createDataURL(celda || 8, 8); } catch (e) { return ''; }
+    try { const qr = global.qrcode(0, 'M'); qr.addData(url); qr.make(); return qr.createDataURL(celda || 8, 8); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); return ''; }
   }
   // d = { url, titulo, archivo, afiche: { titulo, texto }, rpc (G147: "Síguenos" con las redes del taller) }
   function verQR(d) {

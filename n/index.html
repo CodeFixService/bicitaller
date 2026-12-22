@@ -78,7 +78,7 @@
   const pub = await App.cargarPublica();
   App.colorApp();
   let info;
-  try { info = await App.rpc('registro_info', { p_ref: ref || null }); } catch (e) { $('cargando').textContent = '⚠️ ' + e.message; return; }
+  try { info = await App.rpc('registro_info', { p_ref: ref || null }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'n'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   if (pub.textos.app_nombre) { $('nombreApp').textContent = pub.textos.app_nombre; document.title = 'Únete a ' + pub.textos.app_nombre; }
   $('terminos').textContent = App.txt('terminos') || 'Acepto los términos de uso';
   const plan = (pub.planes || {}).taller_free;

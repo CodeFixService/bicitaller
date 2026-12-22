@@ -157,7 +157,7 @@
 
   // G196 #2 🎟️ Puntos (módulo del taller): se calculan de lo que pagaste; solo aparece si tu taller lo tiene.
   async function pintarPuntos() {
-    let L = []; try { L = await rpc('cliente_puntos'); } catch (e) { $('cPuntos').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    let L = []; try { L = await rpc('cliente_puntos'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'cliente'); $('cPuntos').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     $('cPuntos').innerHTML = '<h2>🎟️ Mis puntos y premios</h2>' + (L.length ? L.map((p) => '<div class="aviso"><div class="grow"><b>' + esc(p.taller) + ': ' + (+p.saldo || 0) + ' punto' + (+p.saldo === 1 ? '' : 's') + '</b>' +
       '<div class="sub">1 punto cada ' + plata(p.cfg.cada) + ' · te faltan ' + plata(p.falta) + ' para el siguiente</div></div></div><ul class="list">' +
       (p.cfg.premios || []).map((x) => '<li><span class="grow">🎁 ' + esc(x.t) + '</span><span class="pill' + ((+p.saldo || 0) >= x.pts ? ' ok' : '') + '">' + x.pts + ' pts</span></li>').join('') + '</ul>').join('') +
@@ -165,7 +165,7 @@
   }
 
   const ver = App.pestanas((v) => { if (v === 'plan') verPlan(); if (v === 'mensajes') App.ofrecerPush($('mPush')); if (v === 'inicio' || v === 'historial') cargar().catch(() => {}); });
-  try { await cargar(); } catch (e) { $('cargando').textContent = '⚠️ ' + e.message; return; }
+  try { await cargar(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'cliente'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   $('cargando').classList.add('hidden');
   const h = location.hash.slice(1);
   const ir = ['inicio', 'historial', 'mensajes', 'plan', 'cuenta'].includes(h) ? h : 'inicio';
@@ -180,7 +180,7 @@
   $('invCompartir').onclick = () => App.compartir(linkTaller(), '🚲 Yo llevo mi bici a ' + D.taller.nombre + '. Reserva tu hora aquí y sigue tu bici desde el celular', D.taller.nombre);
   // G91 📍 Mis bicis: el QR de seguridad se activa SOLO cuando el dueño la reporta (en su ficha con clave: ../p/?t=…&c=…).
   async function pintarBicis() {
-    let L = []; try { L = await rpc('cliente_bicis'); } catch (e) { $('bicis').innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
+    let L = []; try { L = await rpc('cliente_bicis'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'cliente'); $('bicis').innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
     $('bicis').innerHTML = L.length ? L.map((b) => '<li style="flex-wrap:wrap"><div class="grow"><b>' + esc(b.bici) + '</b>' + (b.color ? ' <span class="sub">· ' + esc(b.color) + '</span>' : '') +
       '<div class="sub">' + (b.robada ? '🚨 Reportada como robada' + (b.visto_at ? ' · 📍 la escanearon ' + esc(App.hace(b.visto_at)) : '') : '✅ Sin reporte · el QR no rastrea') + '</div></div>' +
       '<div class="btns" style="margin:6px 0 0;width:100%"><a class="btn small ' + (b.robada ? '' : 'danger') + '" href="../p/?t=' + encodeURIComponent(b.token) + '&c=' + encodeURIComponent(b.clave) + '">' + (b.robada ? '📍 Ver dónde está' : '🚨 Me la robaron') + '</a>' +
@@ -194,7 +194,7 @@
       '<div class="btns"><button type="button" class="ghost" data-cerrar>Cancelar</button><button type="button" id="nbG">💾 Registrar</button></div>');
     d.querySelector('#nbG').onclick = async () => {
       try { await rpc('cliente_bici_guardar', { p: { bici: d.querySelector('#nbB').value, color: d.querySelector('#nbC').value, serie: d.querySelector('#nbS').value } }); d.close(); App.toast('🚲 Bici registrada: imprime su QR'); pintarBicis(); }
-      catch (err) { App.toast(err.message); }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'cliente'); App.toast(err.message); }
     };
   };
   $('mBici').onclick = () => $('bNuevaBici').click();

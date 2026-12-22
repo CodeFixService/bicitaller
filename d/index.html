@@ -64,7 +64,7 @@
     if (!mas) { desde = 0; datos = []; }
     let r;
     try { r = await App.rpc('directorio', { p_comuna: $('comuna').value || null, p_q: $('q').value.trim() || null, p_desde: desde }); }
-    catch (e) { $('lista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'd'); $('lista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if ($('comuna').options.length === 1) $('comuna').innerHTML += r.comunas.map((c) => '<option>' + esc(c) + '</option>').join('');
     datos = datos.concat(r.talleres); desde = datos.length;
     $('total').textContent = r.total ? r.total + ' taller' + (r.total === 1 ? '' : 'es') : '';

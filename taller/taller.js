@@ -165,7 +165,7 @@
         : 'Reservas online este mes: ' + P.uso.reservas_mes + ' de ' + P.plan.limites.reservas_mes + '.') + '</p>' +
       '<div class="btns"><button class="' + (prem ? 'alt' : 'gold') + '" data-m="plan">' + (prem ? 'Ver mi plan' : '⭐ Activar Premium') + '</button></div></div>' : '';
     let lista = [];
-    try { lista = await reservas(hoy, hoy, null); } catch (e) { $('hHoy').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { lista = await reservas(hoy, hoy, null); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('hHoy').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     let rev = [], dev = [], pag = [], taller = [];
     try {
       [rev, dev, pag, taller] = await Promise.all([reservas(hoy, hoy, ['en_revision']), reservas(hoy, hoy, ['cancelada']).then((l) => l.filter((r) => r.abono_estado === 'devolver')),
@@ -230,7 +230,7 @@
         if (m.dataset.a === 'lista') avisoLista(tabLista.find((x) => x.id === m.dataset.mover));
         pintarHoy();
       }
-      catch (err) { m.disabled = false; toast(err.message); }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); m.disabled = false; toast(err.message); }
       return;
     }
     const tj = e.target.closest('[data-tj]'); if (tj) { volverA = 'hoy'; abrirDetalle(tj.dataset.tj); }
@@ -257,7 +257,7 @@
     textoFirma: 'El cliente firma con el dedo: deja la bici con lo marcado arriba en ' + P.taller.nombre + '.' });
   async function subirFotosIngreso(id, fotos) {
     let n = 0;
-    for (const f of fotos) { try { await rpc('taller_foto_subir', { p_reserva: id, p_tipo: 'antes', p_imagen: f }); n++; copiaFoto(f, id, 'llegada'); } catch (e) { toast(e.message); break; } }
+    for (const f of fotos) { try { await rpc('taller_foto_subir', { p_reserva: id, p_tipo: 'antes', p_imagen: f }); n++; copiaFoto(f, id, 'llegada'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); break; } }
     return n;
   }
   // G196 #8 🚲 Cliente que vuelve: al escribir su WhatsApp (6+ dígitos) o nombre (3+ letras) salen SUS bicis guardadas (de sus órdenes y pasaportes).
@@ -327,7 +327,7 @@
         if (fotos.length) await subirFotosIngreso(id, fotos);
         d.close(); toast(pres ? '🧾 Agrega los arreglos y envíalo' : '🚲 Bici recibida'); volverA = 'hoy'; await abrirDetalle(id);
         const it = $('dItems'); if (it) it.scrollIntoView({ block: 'center' });
-      } catch (err) { e.target.disabled = false; d.querySelector('#oErr').textContent = err.message; }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); e.target.disabled = false; d.querySelector('#oErr').textContent = err.message; }
     };
   }
   // ✏️ Editar el ingreso de una orden que ya existe.
@@ -344,7 +344,7 @@
         await rpc('taller_ingreso_guardar', { p_id: r.id, p: ing });
         const fotos = F.fotos(); if (fotos.length) await subirFotosIngreso(r.id, fotos);
         d.close(); toast('📋 Ingreso guardado'); await abrirDetalle(r.id);
-      } catch (err) { e.target.disabled = false; d.querySelector('#iErr').textContent = err.message; }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); e.target.disabled = false; d.querySelector('#iErr').textContent = err.message; }
     };
   }
   // 🧾 Orden de trabajo / 💰 Presupuesto como documento: imprimir o guardar PDF (ventana aparte) y compartir el link del cliente.
@@ -439,7 +439,7 @@
       sb.functions.invoke('servidor').catch(() => {});
       await cargarPanel();
       if (vista === 'hoy') pintarHoy(); else if (vista === 'reservas') cargarReservas(); else if (vista === 'detalle' && detalle) abrirDetalle(detalle.id);
-    } catch (err) { toast(err.message); }
+    } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     return true;
   }
   function pedirTexto(titulo, etiqueta, valor) {
@@ -461,7 +461,7 @@
     const desde = App.sumarDias(agFecha, -2), hasta = App.sumarDias(agFecha, 12);
     try {
       [agRes, agBloq] = await Promise.all([reservas(desde, hasta, null), App.leerGuardado('bloqueos:' + desde + ':' + hasta, () => sb.from('bloqueos').select('*').eq('taller_id', T).gte('fecha', desde).lte('fecha', hasta))]);
-    } catch (e) { $('agSlots').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('agSlots').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     let html = '';
     for (let i = 0; i <= 14; i++) {
       const f = App.sumarDias(desde, i), d = App.fechaDe(f);
@@ -512,7 +512,7 @@
   $('agSlots').onclick = async (e) => {
     const n = e.target.closest('[data-nueva]'); if (n) { reservaManual(agFecha, n.dataset.nueva); return; }
     const u = e.target.closest('[data-desbloq]');
-    if (u) { try { await sinFila('bloqueos', u.dataset.desbloq); toast('Desbloqueado'); cargarAgenda(); } catch (err) { toast(err.message); } return; }
+    if (u) { try { await sinFila('bloqueos', u.dataset.desbloq); toast('Desbloqueado'); cargarAgenda(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } return; }
     const c = e.target.closest('[data-r]'); if (c) abrirDetalle(c.dataset.r);
   };
   $('agNueva').onclick = () => reservaManual(agFecha || P.hoy, '');
@@ -530,7 +530,7 @@
         await fila('bloqueos', null, { taller_id: T, fecha: d.querySelector('#bqF').value, desde: todo ? null : d.querySelector('#bqD').value,
           hasta: todo ? null : d.querySelector('#bqH').value, motivo: d.querySelector('#bqM').value.trim() });
         d.close(); toast('⛔ Bloqueado'); agFecha = d.querySelector('#bqF').value; $('agFecha').value = agFecha; cargarAgenda();
-      } catch (err) { if (err.cola) { d.close(); toast(err.message); return; } d.querySelector('#bqErr').textContent = err.message; }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); if (err.cola) { d.close(); toast(err.message); return; } d.querySelector('#bqErr').textContent = err.message; }
     };
   };
 
@@ -551,7 +551,7 @@
           p_sobrecupo: d.querySelector('#mSc').checked });
         d.close(); toast('📅 Reserva guardada'); agFecha = d.querySelector('#mF').value; $('agFecha').value = agFecha;
         if (vista === 'agenda') cargarAgenda(); else show('agenda');
-      } catch (err) { d.querySelector('#mErr').textContent = err.message; }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); d.querySelector('#mErr').textContent = err.message; }
     };
   }
 
@@ -587,7 +587,7 @@
         : filtroR === 'pagando' ? await reservas(hoy, hoy, ['por_pagar'])
         : filtroR === 'devolver' ? (await reservas(hoy, hoy, ['cancelada'])).filter((r) => r.abono_estado === 'devolver')
         : (await reservas(App.sumarDias(hoy, -90), App.sumarDias(hoy, 1), null)).filter((r) => ['completada', 'no_asistio', 'cancelada', 'rechazada', 'expirada'].includes(r.estado)).reverse();
-    } catch (e) { $('rLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('rLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     pintarReservas();
   }
   function pintarReservas() {
@@ -608,7 +608,7 @@
   async function abrirDetalle(id) {
     let r = null;
     try { r = (await rpc('taller_reservas', { p_desde: P.hoy, p_hasta: P.hoy, p_estados: null, p_id: id }))[0]; }
-    catch (e) { toast(e.message); return; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); return; }
     if (!r) { toast('No encontré la reserva'); return; }
     detalle = r; items = JSON.parse(JSON.stringify(r.items || [])); fotosR = [];
     // Reserva online sin detalle todavía: parte con el servicio reservado.
@@ -697,7 +697,7 @@
           res.className = x.ok ? 'ok' : 'err';
           res.textContent = x.ok ? '✅ Coincide: la bici es suya. Puedes entregarla.' : x.espera ? '⏳ Muchos intentos: espera ' + x.espera + ' min.' : x.sin ? 'Esta orden no tiene código.' : '❌ No coincide' + (x.quedan ? ' (quedan ' + x.quedan + ' intentos)' : '') + '. No entregues la bici.';
           if (x.ok) { r.retiro_ok_at = new Date().toISOString(); cod.value = ''; }
-        } catch (x2) { res.className = 'err'; res.textContent = x2.message; }
+        } catch (x2) { window.CFX_ERRORES && CFX_ERRORES.falla(x2, 'taller'); res.className = 'err'; res.textContent = x2.message; }
         e.target.disabled = false;
       };
     }
@@ -714,7 +714,7 @@
         sb.functions.invoke('servidor').catch(() => {});
         toast((ESTADOS[est] || [est])[0]); await abrirDetalle(r.id);
         if (est === 'lista') avisoLista(Object.assign({}, r, { total: detalle && detalle.id === r.id ? detalle.total : r.total }));
-      } catch (err) { toast(err.message); }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
     if (trabajando) {
       pintarItems();
@@ -745,7 +745,7 @@
           const nueva = fotosR.find((x) => x.tipo === 'dano' && !antes.has(x.id));
           if (nueva) { items[i].foto = nueva.id; copiaFoto(f, detalle.id, 'dano'); await guardarTrabajo(true); }
           pintarItems(); toast('📸 Foto del daño guardada');
-        } catch (err) { toast(err.message); }
+        } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
       };
       const filaNueva = () => { items.push({ nombre: '', cant: 1, precio: 0 }); pintarItems(); const ins = $('dItems').querySelectorAll('[data-k=nombre]'); ins[ins.length - 1].focus(); };
       if ($('dCj')) montarCajonOrden(filaNueva);
@@ -774,7 +774,7 @@
           items.forEach((it) => { if (it.aprob !== 'si' && it.aprob !== 'no') it.aprob = 'pend'; });
           pintarItems(); pintarPres(x.pendientes);
           toast('🧾 Presupuesto enviado');
-        } catch (err) { toast(err.message); }
+        } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
       };
       pintarFotos(r.id);
       pintarCheck();
@@ -784,13 +784,13 @@
         const nuevo = Object.assign({}, antes); if (v) nuevo[k] = v; else delete nuevo[k];
         detalle.checklist = nuevo; pintarCheck();
         try { detalle.checklist = await rpc('taller_checklist', { p_id: detalle.id, p_check: nuevo }); }
-        catch (err) { detalle.checklist = antes; pintarCheck(); toast(err.message); }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); detalle.checklist = antes; pintarCheck(); toast(err.message); }
       };
     }
     const bc = $('dCal');
     if (bc) bc.onclick = async () => {
       try { await rpc('taller_calificar', { p_id: r.id, p_estrellas: +$('dEst').value, p_comentario: $('dCalTxt').value }); toast('⭐ Cliente calificado'); abrirDetalle(r.id); }
-      catch (err) { toast(err.message); }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
   }
   let volverA = 'reservas';
@@ -810,7 +810,7 @@
   async function pintarFotos(id) {
     const el = $('dFotos');
     let fotos = [];
-    try { fotos = await rpc('taller_fotos', { p_reserva: id }); } catch (e) { el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { fotos = await rpc('taller_fotos', { p_reserva: id }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (detalle && detalle.id === id) { fotosR = fotos; if ($('dItems') && items.some((it) => it.foto)) pintarItems(); }  // G91 📸 las del daño van en su ítem
     fotos = fotos.filter((f) => f.tipo !== 'dano');
     const n = (t) => fotos.filter((f) => f.tipo === t).length;
@@ -827,11 +827,11 @@
       const i = e.target.closest('[data-ft]'); if (!i || !i.files[0]) return;
       const f = i.files[0], t = i.dataset.ft; i.value = '';
       try { await rpc('taller_foto_subir', { p_reserva: id, p_tipo: t, p_imagen: await App.comprimirFoto(f) }); copiaFoto(f, id, t === 'antes' ? 'llegada' : 'entrega'); toast('📷 Foto guardada' + (copiaOn() ? ' (copia en tu teléfono)' : '')); pintarFotos(id); }
-      catch (err) { toast(err.message); }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
     el.onclick = async (e) => {
       const x = e.target.closest('[data-fx]');
-      if (x) { e.stopPropagation(); if (!await confirmar('¿Borrar esta foto?')) return; try { await rpc('taller_foto_borrar', { p_id: x.dataset.fx }); pintarFotos(id); } catch (err) { toast(err.message); } return; }
+      if (x) { e.stopPropagation(); if (!await confirmar('¿Borrar esta foto?')) return; try { await rpc('taller_foto_borrar', { p_id: x.dataset.fx }); pintarFotos(id); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } return; }
       const im = e.target.closest('img'); if (im) App.verImagen(im.src, im.alt, 'foto.jpg');
     };
   }
@@ -891,7 +891,7 @@
         const x = repDe(n) || { nombre: n, precio: pr };
         items.push({ nombre: x.nombre, cant, precio: pr || +x.precio || 0 }); pintarItems(); if (cjOrden) cjOrden.pintar();
         d.close(); toast('📦 ' + x.nombre + ' agregado a la orden');
-      } catch (x2) { e.target.disabled = false; q('#pnErr').textContent = x2.message; }
+      } catch (x2) { window.CFX_ERRORES && CFX_ERRORES.falla(x2, 'taller'); e.target.disabled = false; q('#pnErr').textContent = x2.message; }
     };
   }
   // G91 📸 Foto del daño por ítem (el cliente la ve al aprobar el presupuesto).
@@ -927,7 +927,7 @@
     try {
       await rpc('taller_trabajo', { p_id: detalle.id, p_items: limpios, p_diagnostico: $('dDiag').value, p_notas: $('dNotas').value, p_mecanico: $('dMec').value || null, p_proxima: $('dProx').value || null });
       if (!callado) toast('💾 Guardado');
-    } catch (e) { toast(e.message); throw e; }
+    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); throw e; }
   }
 
   /* =====================================================================
@@ -935,7 +935,7 @@
      ===================================================================== */
   let clientes = [];
   async function cargarClientes() {
-    try { clientes = await rpc('taller_clientes'); } catch (e) { $('cLista').innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
+    try { clientes = await rpc('taller_clientes'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('cLista').innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
     pintarClientes();
   }
   let fxC = null;  // QA 1.8.22: barra universal
@@ -949,7 +949,7 @@
       '<div class="btns"><button class="ghost" data-cerrar>Cerrar</button><button class="alt" id="cbRec" type="button">⏰ Recordatorio</button>' + (tiene('puntos') || P.venta ? '<button class="alt" id="cbPts" type="button">🎟️ Puntos</button>' : '') + '<button id="cbOtra" type="button">＋ Otra bici</button></div>');
     let bs = [];
     try { const x = ((await rpc('taller_cliente_bicis', { p_q: c.telefono })) || []).find((k) => k.tel_norm === c.tel_norm) || {}; bs = x.bicis || []; }
-    catch (e) { d.querySelector('#cbL').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); d.querySelector('#cbL').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
     if (!d.querySelector('#cbL .err')) d.querySelector('#cbL').innerHTML = bs.length ? '<ul class="list">' + bs.map((b, i) => '<li><div class="grow"><b>🚲 ' + esc(b.modelo) + '</b><div class="sub">' +
       esc([b.ficha && b.ficha.tipo, b.ficha && b.ficha.aro && 'aro ' + b.ficha.aro, b.ficha && b.ficha.color, b.serie && 'serie ' + b.serie].filter(Boolean).join(' · ') || 'Última vez ' + App.fCorta(String(b.ultima).slice(0, 10))) +
       '</div></div><button class="small" type="button" data-cb="' + i + '">＋ Recibir</button></li>').join('') + '</ul>' : '<p class="muted">Aún no tiene bicis guardadas: se guardan al recibirla.</p>';
@@ -1087,7 +1087,7 @@
       App.tema(color);
     };
     prev();
-    $('pFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { logo = await App.comprimirLogo(f); prev(); } catch (err) { toast(err.message); } };
+    $('pFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { logo = await App.comprimirLogo(f); prev(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } };
     $('pSinLogo').onclick = () => { logo = ''; prev(); };
     $('pCol').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { color = b.dataset.c; $('pColor').value = color; prev(); } };
     $('pColor').oninput = () => { color = $('pColor').value; prev(); };
@@ -1095,7 +1095,7 @@
     if ($('pGGuardar')) $('pGGuardar').onclick = async () => {
       $('pGErr').textContent = '';
       try { await rpc('taller_google_guardar', { p_link: $('pGLink').value }); await cargarPanel(); toast('⭐ Link guardado'); }
-      catch (e) { $('pGErr').textContent = e.message; }
+      catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('pGErr').textContent = e.message; }
     };
     $('pGuardar').onclick = async () => {
       $('pErr').textContent = '';
@@ -1103,7 +1103,7 @@
         P = await rpc('taller_guardar', { p: { nombre: $('pNom').value, slug: $('pSlug').value, descripcion: $('pDesc').value, direccion: $('pDir').value,
           comuna: $('pCom').value, telefono: $('pTel').value, instagram: $('pIg').value, logo, color, icono, en_directorio: $('pDirec').checked } });
         await cargarPanel(); toast('💾 Perfil guardado'); verPerfil();
-      } catch (e) { $('pErr').textContent = e.message; }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('pErr').textContent = e.message; }
     };
   }
 
@@ -1156,11 +1156,11 @@
         const nuevos = L.filter((d) => !(ya || []).some((b) => b.fecha === d)).map((d) => ({ taller_id: T, fecha: d, desde: null, hasta: null, motivo: $('hCm').value.trim().slice(0, 80) }));
         if (nuevos.length) await filas('bloqueos', nuevos);
         toast('⛔ ' + L.length + ' día' + (L.length > 1 ? 's' : '') + ' cerrado' + (L.length > 1 ? 's' : '')); $('hCd1').value = $('hCd2').value = $('hCm').value = ''; pintarCerrados();
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
     $('hCerr').onclick = async (e) => {
       const x = e.target.closest('[data-abrir]'); if (!x) return;
-      try { await sinFila('bloqueos', x.dataset.abrir); toast('✅ Día abierto otra vez'); pintarCerrados(); } catch (err) { toast(err.message); }
+      try { await sinFila('bloqueos', x.dataset.abrir); toast('✅ Día abierto otra vez'); pintarCerrados(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
     $('hGuardar').onclick = async () => {
       $('hErr').textContent = '';
@@ -1187,13 +1187,13 @@
           meses_mantencion: Math.min(Math.max(App.numero($('hMe').value) || 4, 1), 24), reservas_online: $('hOn').checked,
           horas_premium: Array.from($('hVip').querySelectorAll('input:checked')).map((i) => i.dataset.v) } });
         await cargarPanel(); toast('⏰ Horario guardado');
-      } catch (e) { $('hErr').textContent = /check constraint/.test(e.message) ? 'Revisa las horas: el cierre debe ser después de la apertura.' : e.message; }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('hErr').textContent = /check constraint/.test(e.message) ? 'Revisa las horas: el cierre debe ser después de la apertura.' : e.message; }
     };
   }
 
   async function pintarCerrados() {
     const el = $('hCerr'); if (!el) return;
-    let L = []; try { L = await q(sb.from('bloqueos').select('id,fecha,motivo').eq('taller_id', T).is('desde', null).gte('fecha', P.hoy).order('fecha').limit(60)); } catch (e) { el.innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
+    let L = []; try { L = await q(sb.from('bloqueos').select('id,fecha,motivo').eq('taller_id', T).is('desde', null).gte('fecha', P.hoy).order('fecha').limit(60)); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); el.innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
     el.innerHTML = (L || []).length ? L.map((b) => '<li><div class="grow"><b>' + esc(App.fLarga(b.fecha)) + '</b>' + (b.motivo ? '<div class="sub">' + esc(b.motivo) + '</div>' : '') + '</div>' +
       '<button type="button" class="small ghost" data-abrir="' + b.id + '" data-sin-atras>✅ Abrir</button></li>').join('') : '<li class="muted">No tienes días cerrados.</li>';
   }
@@ -1228,7 +1228,7 @@
             try {
               if (s) { await fila('servicios', s.id, row); actualizados++; }
               else { await fila('servicios', null, Object.assign({ taller_id: T, nombre: String(f.nombre).slice(0, 80) }, row)); creados++; }
-            } catch (e) { errores.push({ fila: f._fila, msg: e.message }); }
+            } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); errores.push({ fila: f._fila, msg: e.message }); }
           }
           await cargarCatalogo(); await cargarPanel();
           return { creados, actualizados, errores };
@@ -1239,7 +1239,7 @@
     const st = $('sTipicos');
     if (st) st.onclick = async () => {
       try { const n = await rpc('taller_servicios_fabrica', {}); await cargarCatalogo(); toast(n ? '✨ Se agregaron ' + n + ': ajusta tus precios' : '✨ Ya tienes todos los de fábrica (o llegaste al máximo)'); verServicios(); }
-      catch (e) { toast(e.message); }
+      catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
   }
   function editarServicio(s) {
@@ -1254,10 +1254,10 @@
         duracion_min: Math.min(Math.max(App.numero(d.querySelector('#eD').value) || 60, 10), 480), descripcion: d.querySelector('#eDs').value.trim(), activo: d.querySelector('#eA').checked, adicional: d.querySelector('#eX2').checked };
       if (!row.nombre) { d.querySelector('#eErr').textContent = 'Escribe el nombre'; return; }
       try { await fila('servicios', s && s.id, row); d.close(); await cargarCatalogo(); await cargarPanel(); verServicios(); toast('🛠️ Guardado'); }
-      catch (e) { if (e.cola) { d.close(); toast(e.message); return; } d.querySelector('#eErr').textContent = e.message; }
+      catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); if (e.cola) { d.close(); toast(e.message); return; } d.querySelector('#eErr').textContent = e.message; }
     };
     const x = d.querySelector('#eX');
-    if (x) x.onclick = async () => { if (!await confirmar('¿Eliminar "' + s.nombre + '"?')) return; try { await sinFila('servicios', s.id); d.close(); await cargarCatalogo(); verServicios(); } catch (e) { toast(e.message); } };
+    if (x) x.onclick = async () => { if (!await confirmar('¿Eliminar "' + s.nombre + '"?')) return; try { await sinFila('servicios', s.id); d.close(); await cargarCatalogo(); verServicios(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
   }
 
   // ---- Abono: 2 links de pago, uno activo
@@ -1283,7 +1283,7 @@
           await rpc('link_guardar', { p_tipo: 'abono', p_slot: s, p_monto: App.numero(val(s, 'monto')), p_url: val(s, 'url'), p_texto: val(s, 'texto'), p_activar: s === act, p_banco: val(s, 'banco') });
         }
         await cargarPanel(); toast('💳 Guardado'); verAbono();
-      } catch (e) { $('aErr').textContent = e.message; }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('aErr').textContent = e.message; }
     };
   }
 
@@ -1313,10 +1313,10 @@
         hasta: val('#oH') || null, activa: d.querySelector('#oOn').checked };
       if (!row.titulo) { d.querySelector('#oErr').textContent = 'Escribe el título'; return; }
       try { await fila('promos', p && p.id, row); d.close(); await cargarCatalogo(); verPromos(); toast('🏷️ Guardada'); }
-      catch (e) { if (e.cola) { d.close(); toast(e.message); return; } d.querySelector('#oErr').textContent = e.message; }
+      catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); if (e.cola) { d.close(); toast(e.message); return; } d.querySelector('#oErr').textContent = e.message; }
     };
     if (p) {
-      d.querySelector('#oDel').onclick = async () => { if (!await confirmar('¿Eliminar la promoción?')) return; try { await sinFila('promos', p.id); d.close(); await cargarCatalogo(); verPromos(); } catch (e) { toast(e.message); } };
+      d.querySelector('#oDel').onclick = async () => { if (!await confirmar('¿Eliminar la promoción?')) return; try { await sinFila('promos', p.id); d.close(); await cargarCatalogo(); verPromos(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
       d.querySelector('#oSh').onclick = () => compartir(linkReservas(), '🏷️ ' + p.titulo + (p.precio != null ? ' — ' + plata(p.precio) : '') + (p.texto ? '\n' + p.texto : '') + '\n📅 Reserva aquí');
     }
   }
@@ -1352,7 +1352,7 @@
         m = 'tarjeta';
       }
       try { await fn(m); d.close(); }
-      catch (err) { d.querySelectorAll('[data-medio]').forEach((x) => { x.disabled = false; }); d.querySelector('#meErr').textContent = err.message; }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); d.querySelectorAll('[data-medio]').forEach((x) => { x.disabled = false; }); d.querySelector('#meErr').textContent = err.message; }
     };
   }
   function cobrarOrden(id, luego, monto) {
@@ -1376,7 +1376,7 @@
     body().querySelectorAll('[data-on]').forEach((b) => { b.onclick = () => ordenNueva(b.dataset.on === 'p'); });
     let L = [];
     try { L = await rpc('taller_reservas', { p_desde: App.sumarDias(P.hoy, -120), p_hasta: P.hoy, p_estados: EN_TALLER, p_id: null }); }
-    catch (e) { $('oLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('oLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     L = (L || []).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
     $('oLista').innerHTML = '<div class="card"><h2>En el taller (' + L.length + ')</h2><div id="fxOrd"></div>' + (L.length ? L.map((r) => '<button type="button" class="fila-o" data-oid="' + r.id + '"' +
       fxA({ estado: r.estado, serv: r.servicio_id || '', fecha: r.created_at, nombre: r.nombre, monto: r.total || 0, buscar: [r.bici, r.servicio_nombre, r.telefono].filter(Boolean).join(' ') }) + ' style=""display:block;width:100%;text-align:left;margin-top:6px">' +
@@ -1391,7 +1391,7 @@
     body().innerHTML = '<p class="empty">Cargando…</p>';
     let c;
     try { [c] = await Promise.all([rpc('taller_caja', { p_fecha: cajaF }), tiene('stock') ? cargarStock().catch(() => null) : null]); }
-    catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     const m = c.medios, esHoy = c.fecha === c.hoy;
     body().innerHTML = '<div class="card"><h2>🛒 Venta de mostrador</h2><p class="sub" style="margin-top:0">Vende repuestos y accesorios sin orden. ' + (ST ? 'Baja el 📦 stock solo.' : '') + '</p>' +
         '<div class="btns" style="margin-top:0"><button type="button" id="kVender">＋ Nueva venta</button>' + (ST ? '<button class="ghost" type="button" data-m2="stock">📦 Ver stock</button>' : P.venta ? '<button class="ghost" type="button" data-sin-atras data-ofrecer="stock">📦 Controlar stock</button>' : '') + '</div></div>' +
@@ -1430,7 +1430,7 @@
       const cb = e.target.closest('[data-cobrar]'); if (cb) { cobrarOrden(cb.dataset.cobrar, verCaja, +cb.dataset.monto); return; }
       const bo = e.target.closest('[data-bol]'); if (bo) { boletaCobro(c.cobros.find((k) => k.id === bo.dataset.bol)); return; }
       const an = e.target.closest('[data-anular]');
-      if (an) { if (!await confirmar('¿Anular este cobro? Se borra del cierre' + (ST ? ' y vuelve el stock' : '') + '.')) return; try { await rpc('taller_caja_anular', { p_id: an.dataset.anular }); toast('Cobro anulado'); verCaja(); } catch (err) { toast(err.message); } }
+      if (an) { if (!await confirmar('¿Anular este cobro? Se borra del cierre' + (ST ? ' y vuelve el stock' : '') + '.')) return; try { await rpc('taller_caja_anular', { p_id: an.dataset.anular }); toast('Cobro anulado'); verCaja(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
     };
   }
   // G91 🧾 Boleta y comprobante de un cobro: 🧾 comprobante (imprimir, PDF, WhatsApp) + N° de la boleta del SII (se anota).
@@ -1458,11 +1458,11 @@
       ev.currentTarget.disabled = true;
       try { const x = await B.emitir(rpc, 'taller_caja_boleta_sii', { p_id: k.id }, { monto: plata(k.total) }); if (!x) { ev.currentTarget.disabled = false; return; }
         if (x.ok) { d.close(); toast('🧾 Boleta N° ' + x.folio + ' emitida'); verCaja(); } else { toast('⚠️ ' + x.error); ev.currentTarget.disabled = false; } }
-      catch (err) { toast(err.message); ev.currentTarget.disabled = false; }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); ev.currentTarget.disabled = false; }
     };
     d.querySelector('#boG').onclick = async () => {
       try { const x = await rpc('taller_caja_boleta', { p_id: k.id, p_folio: d.querySelector('#boF').value }); k.boleta = x.boleta; d.close(); toast(x.boleta ? '🧾 Boleta N° ' + x.boleta + ' anotada' : 'N° de boleta quitado'); verCaja(); }
-      catch (err) { toast(err.message); }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
     d.querySelector('#boC').onclick = async () => {
       const C = await cargarComprobante(); if (!C) { toast('No se pudo abrir el comprobante'); return; }
@@ -1558,7 +1558,7 @@
   async function verStock() {
     body().innerHTML = '<p class="empty">Cargando…</p>';
     let s;
-    try { s = await rpc('taller_stock'); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { s = await rpc('taller_stock'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (s.bloqueado) {
       body().innerHTML = '<div class="card"><h2>📦 Repuestos y stock <span class="pill pro">🧩 MÓDULO</span></h2><p class="muted">El stock baja solo al entregar cada bici. Cuando algo se acaba, armas el pedido a tu proveedor por WhatsApp con un toque.</p>' +
         '<div class="btns"><button type="button" data-sin-atras data-ofrecer="stock">🧩 Ver el módulo</button></div></div>';
@@ -1595,7 +1595,7 @@
       const m = e.target.closest('[data-mas]');
       if (m) {
         try { await rpc('taller_stock_sumar', { p: { [m.dataset.mas]: +m.dataset.n } }); const x = s.repuestos.find((r) => r.id === m.dataset.mas); x.stock = Math.max(x.stock + +m.dataset.n, 0); pintar(); }
-        catch (err) { toast(err.message); }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
         return;
       }
       const ed = e.target.closest('[data-ed]'); if (ed) { editarRepuesto(s.repuestos.find((r) => r.id === ed.dataset.ed)); return; }
@@ -1604,7 +1604,7 @@
       else if (e.target.closest('#rPedido')) verPedido();
       else if (e.target.closest('#rFab')) {
         try { const n = await rpc('taller_repuestos_fabrica', { p_lista: window.CFX_FABRICA ? CFX_FABRICA.REPUESTOS : [] }); toast(n ? '✨ Se agregaron ' + n + ': pon tu stock y mínimo' : '✨ Ya tienes todos los de fábrica'); verStock(); }
-        catch (err) { toast(err.message); }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
       }
     };
   }
@@ -1627,7 +1627,7 @@
     const verFoto = (f) => { d.querySelector('#rFo').innerHTML = f ? '<img alt="Foto" src="' + f + '" style="width:100%;height:100%;object-fit:cover">' : '📦'; d.querySelector('#rFx').classList.toggle('hidden', !f); };
     if (x && x.con_foto) rpc('taller_repuesto_foto', { p_id: x.id }).then((f) => { if (foto === undefined) verFoto(f); }).catch(() => {});
     d.querySelector('#rT').onchange = () => d.querySelector('#rTi').classList.toggle('hidden', !d.querySelector('#rT').checked);
-    d.querySelector('#rFi').onchange = async (e) => { const fi = e.target.files[0]; e.target.value = ''; if (!fi) return; try { foto = await App.comprimirLogo(fi); verFoto(foto); } catch (err) { toast(err.message); } };
+    d.querySelector('#rFi').onchange = async (e) => { const fi = e.target.files[0]; e.target.value = ''; if (!fi) return; try { foto = await App.comprimirLogo(fi); verFoto(foto); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } };
     d.querySelector('#rFx').onclick = () => { foto = ''; verFoto(''); };
     d.querySelector('#rN').oninput = () => { const pf = window.CFX_FABRICA && CFX_FABRICA.precio(d.querySelector('#rN').value); if (pf && !+d.querySelector('#rP').value) d.querySelector('#rP').value = pf; };
     d.querySelector('#rG').onclick = async () => {
@@ -1636,10 +1636,10 @@
           minimo: App.numero(d.querySelector('#rM').value), proveedor_id: d.querySelector('#rV').value || null,
           tienda: d.querySelector('#rT').checked, tipo: d.querySelector('#rTp').value, descripcion: d.querySelector('#rDe').value, foto: foto === undefined ? undefined : foto || '' } });
         d.close(); toast('💾 Guardado'); verStock();
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
     const b = d.querySelector('#rB');
-    if (b) b.onclick = async () => { if (!await confirmar('¿Borrar "' + x.nombre + '"?')) return; try { await rpc('taller_repuesto_borrar', { p_id: x.id }); d.close(); verStock(); } catch (e) { toast(e.message); } };
+    if (b) b.onclick = async () => { if (!await confirmar('¿Borrar "' + x.nombre + '"?')) return; try { await rpc('taller_repuesto_borrar', { p_id: x.id }); d.close(); verStock(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
   }
   function verProveedores() {
     const pv = ST.proveedores;
@@ -1662,10 +1662,10 @@
       try {
         await rpc('taller_proveedor_guardar', { p: { id: p ? p.id : null, nombre: d.querySelector('#pN').value, telefono: d.querySelector('#pT').value, email: d.querySelector('#pE').value, nota: d.querySelector('#pO').value } });
         d.close(); toast('💾 Guardado'); await cargarStock(); verStock();
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
     const b = d.querySelector('#pB');
-    if (b) b.onclick = async () => { if (!await confirmar('¿Borrar a ' + p.nombre + '? Sus repuestos quedan sin proveedor.')) return; try { await rpc('taller_proveedor_borrar', { p_id: p.id }); d.close(); verStock(); } catch (e) { toast(e.message); } };
+    if (b) b.onclick = async () => { if (!await confirmar('¿Borrar a ' + p.nombre + '? Sus repuestos quedan sin proveedor.')) return; try { await rpc('taller_proveedor_borrar', { p_id: p.id }); d.close(); verStock(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
   }
   // 🛒 Pedido: lo que está en el mínimo o menos, agrupado por proveedor → 📲 WhatsApp / ✉️ correo → 📥 Llegó (suma al stock).
   function verPedido() {
@@ -1686,7 +1686,7 @@
       if (c) { navigator.clipboard.writeText(texto(grupos[c.dataset.copiar])).then(() => toast('📋 Pedido copiado')); return; }
       const ll = e.target.closest('[data-llego]'); if (!ll) return;
       const l = grupos[ll.dataset.llego], p = {}; l.forEach((x) => { p[x.id] = cantPedir(x); });
-      try { await rpc('taller_stock_sumar', { p }); toast('📥 Stock sumado'); d.close(); await cargarPanel(); verStock(); } catch (err) { toast(err.message); }
+      try { await rpc('taller_stock_sumar', { p }); toast('📥 Stock sumado'); d.close(); await cargarPanel(); verStock(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
   }
   // ---- G59e 🧩 🏷️ Bicis usadas certificadas (informe 50 puntos + fotos + garantía → tu página) + 🔄 Parte de pago
@@ -1699,7 +1699,7 @@
   async function verUsadas() {
     body().innerHTML = '<p class="empty">Cargando…</p>';
     let s;
-    try { s = await rpc('taller_usadas'); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { s = await rpc('taller_usadas'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (s.bloqueado) { body().innerHTML = modOfrecer('certificadas', '🏷️ Bicis usadas certificadas', 'Revisa la bici en 50 puntos, súbele fotos y garantía, y publícala en tu página. Te escriben por WhatsApp para comprarla u ofertar.'); return; }
     const pub = s.bicis.filter((b) => b.estado === 'publicada').length;
     body().innerHTML = '<div class="card"><h2>🏷️ Bicis usadas <span class="pill">' + s.bicis.length + '</span></h2><p class="sub" style="margin-top:0">Revisa los 50 puntos, sube fotos y publícala: sale en tu página con su informe y garantía.</p>' +
@@ -1718,7 +1718,7 @@
   async function editarUsada(id, base) {
     let x;
     try { x = id ? await rpc('taller_usada', { p_id: id }) : Object.assign({ titulo: '', talla: '', anio: null, precio: 0, garantia: 3, nota: '', informe: {}, fotos: [], estado: 'borrador' }, base || {}); }
-    catch (e) { toast(e.message); return; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); return; }
     const inf = Object.assign({}, x.informe || {}); let fotos = (x.fotos || []).slice(), fotosCambio = false;
     const cuenta = () => Object.values(inf).filter((v) => INF_EST()[v]).length;
     const INF_EST = () => (window.CFX_FABRICA ? CFX_FABRICA.INF_EST : {});
@@ -1769,7 +1769,7 @@
     };
     q1('#uF').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      try { fotos.push(await App.comprimirFoto(f)); fotosCambio = true; pintarFotos(); } catch (err) { toast(err.message); }
+      try { fotos.push(await App.comprimirFoto(f)); fotosCambio = true; pintarFotos(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
     const guardar = async (estado) => {
       const p = { id: id || null, titulo: q1('#uT').value, talla: q1('#uTa').value, anio: App.numero(q1('#uA').value) || null, precio: App.numero(q1('#uP').value),
@@ -1777,7 +1777,7 @@
       if (fotosCambio || !id) {
         const dato = (f) => /^data:image\//.test(f || '');
         if (!fotos.length) p.mini = '';
-        else if (dato(fotos[0])) { p.mini = ''; if (window.CFX_ACHICAR) { try { p.mini = await window.CFX_ACHICAR(fotos[0], 'logo'); } catch (e) { p.mini = ''; } } }
+        else if (dato(fotos[0])) { p.mini = ''; if (window.CFX_ACHICAR) { try { p.mini = await window.CFX_ACHICAR(fotos[0], 'logo'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); p.mini = ''; } } }
         // (si la 1.ª ya está en la nube, la miniatura que tenía se mantiene)
         p.fotos = window.CFX_NUBE ? await Promise.all(fotos.map((f) => window.CFX_NUBE.subir(f))) : fotos; // G122 🖼️ a Storage (si no se puede, base64)
         fotos = p.fotos.slice();
@@ -1787,7 +1787,7 @@
         if (p.fotos && window.CFX_NUBE) (x.fotos || []).filter((f) => !p.fotos.includes(f)).forEach((f) => window.CFX_NUBE.borrar(f)); // G122: la que quitó sale de Storage
         d.close(); toast(estado === 'publicada' ? '📣 Publicada en tu página' : estado === 'vendida' ? '✅ Marcada como vendida' : '💾 Guardado'); verUsadas();
         return nid;
-      } catch (err) { toast(err.message); return null; }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); return null; }
     };
     q1('#uG2').onclick = () => guardar(x.estado || 'borrador');
     const pb = q1('#uPub'); if (pb) pb.onclick = () => guardar('publicada');
@@ -1798,7 +1798,7 @@
       if (ok && tiene('garantias') && x.garantia > 0) editarGarantia(null, { usada: id, bici: x.titulo, cubre: 'bici', meses: x.garantia, detalle: 'Bici usada certificada (informe de 50 puntos)' });
     };
     const cb = q1('#uC'); if (cb) cb.onclick = () => App.compartir(linkUsada(x.token), '🏷️ ' + x.titulo + ' certificada en ' + P.taller.nombre, x.titulo);
-    const bb = q1('#uB'); if (bb) bb.onclick = async () => { if (!await confirmar('¿Borrar "' + x.titulo + '"?')) return; try { await rpc('taller_usada_borrar', { p_id: id }); d.close(); verUsadas(); } catch (e) { toast(e.message); } };
+    const bb = q1('#uB'); if (bb) bb.onclick = async () => { if (!await confirmar('¿Borrar "' + x.titulo + '"?')) return; try { await rpc('taller_usada_borrar', { p_id: id }); d.close(); verUsadas(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
   }
 
   // 🔄 Parte de pago (trade-in): cuánto ofrecer por la bici usada del cliente. No guarda nada; puede pasarla a 🏷️ Usadas.
@@ -1844,7 +1844,7 @@
   async function verPasaportes() {
     body().innerHTML = '<p class="empty">Cargando…</p>';
     let s;
-    try { s = await rpc('taller_pasaportes'); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { s = await rpc('taller_pasaportes'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (s.bloqueado) { body().innerHTML = modOfrecer('pasaporte', '🪪 Pasaporte de la bici', 'Pégale un sticker QR al cuadro: guarda el historial de mantenciones y el dueño. Si se la roban, quien la escanee ve “REPORTADA COMO ROBADA”.'); return; }
     const L = s.pasaportes;
     body().innerHTML = '<div class="card"><h2>🪪 Pasaportes <span class="pill">' + L.length + '</span></h2><p class="sub" style="margin-top:0">Cada bici con su sticker QR: historial, dueño y aviso de robo. Créalo desde la orden o aquí.</p>' +
@@ -1868,7 +1868,7 @@
   function stickerPas(x) {
     const w = window.open('', '_blank');
     if (!w) { toast('Permite las ventanas emergentes para imprimir'); return; }
-    let img = ''; try { const qr = window.qrcode(0, 'M'); qr.addData(linkPas(x)); qr.make(); img = qr.createDataURL(8, 4); } catch (e) { img = ''; }
+    let img = ''; try { const qr = window.qrcode(0, 'M'); qr.addData(linkPas(x)); qr.make(); img = qr.createDataURL(8, 4); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); img = ''; }
     const uno = '<div class="s"><b>🪪 PASAPORTE DE LA BICI</b><img alt="QR" src="' + img + '"><span>Escanéame: QR de seguridad de la bici</span><small>' + esc(P.taller.nombre) + '</small></div>';
     w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Sticker ' + esc(x.bici) + '</title><style>body{font-family:system-ui,sans-serif;margin:20px;color:#0f172a}' +
       '.s{display:inline-flex;flex-direction:column;align-items:center;gap:4px;width:5cm;padding:8px;margin:6px;border:2px dashed #94a3b8;border-radius:12px;text-align:center}' +
@@ -1879,7 +1879,7 @@
   async function editarPasaporte(id, base, alGuardar) {
     let x;
     try { x = id ? await rpc('taller_pasaporte', { p_id: id }) : Object.assign({ bici: '', serie: '', color: '', dueno: '', telefono: '', robada: false, robada_nota: '', historial: [] }, base || {}); }
-    catch (e) { toast(e.message); return; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); return; }
     const d = modal('<h2>' + (id ? '🪪 ' + esc(x.bici) : '🪪 Nuevo pasaporte') + '</h2>' +
       (x.robada ? '<div class="aviso bad" style="display:block"><b>🚨 Reportada como robada</b>' + (x.robada_at ? ' el ' + App.fCorta(x.robada_at.slice(0, 10)) : '') + (x.robada_nota ? '<div class="sub">' + esc(x.robada_nota) + '</div>' : '') +
         '<div class="sub">' + (x.silencio ? '🕵️ Rastreo silencioso: quien la escanea no ve el aviso.' : '📢 Quien la escanea ve el aviso de robo.') + '</div></div>' : '') +
@@ -1912,14 +1912,14 @@
       reserva: x.reserva || null, robada, robada_nota: nota, silencio: sil === undefined ? !!x.silencio : sil });
     // G86 📍 con el pasaporte abierto y la bici robada, la ubicación se actualiza sola cada 15 s
     if (id && x.robada) { const tic = setInterval(async () => { if (!d.open) { clearInterval(tic); return; } if (document.hidden) return;
-      try { const y = await rpc('taller_pasaporte', { p_id: id }), c = q1('#paRas'); if (c && d.open) { c.innerHTML = App.rastros(y.rastros); App.mapas(c); } } catch (e) { /* sin señal: reintenta */ } }, 15000); d.addEventListener('close', () => clearInterval(tic)); }
+      try { const y = await rpc('taller_pasaporte', { p_id: id }), c = q1('#paRas'); if (c && d.open) { c.innerHTML = App.rastros(y.rastros); App.mapas(c); } } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); /* sin señal: reintenta */ } }, 15000); d.addEventListener('close', () => clearInterval(tic)); }
     const guardar = async (robada, nota, msg, sil) => {
       try {
         const nid = await rpc('taller_pasaporte_guardar', { p: datos(robada, nota, sil) });
         d.close(); toast(msg || '💾 Guardado');
         if (alGuardar) alGuardar(nid); else if (subMas === 'pasaporte') verPasaportes();
         if (!id) editarPasaporte(nid, null, alGuardar);
-      } catch (err) { toast(err.message); }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
     q1('#paG').onclick = () => guardar(!!x.robada, x.robada_nota || '', id ? null : '🪪 Pasaporte creado: imprime el sticker');
     const rb = q1('#paR'); if (rb) rb.onclick = async () => {
@@ -1932,7 +1932,7 @@
         guardar(true, n, sil ? '🚨 Reportada: rastreo silencioso activo' : '🚨 Reportada como robada', sil); };
     };
     const qb = q1('#paQ'); if (qb) qb.onclick = () => stickerPas(x);
-    const xb = q1('#paX'); if (xb) xb.onclick = async () => { if (!await confirmar('¿Borrar el pasaporte de "' + x.bici + '"? El sticker QR deja de funcionar.')) return; try { await rpc('taller_pasaporte_borrar', { p_id: id }); d.close(); verPasaportes(); } catch (e) { toast(e.message); } };
+    const xb = q1('#paX'); if (xb) xb.onclick = async () => { if (!await confirmar('¿Borrar el pasaporte de "' + x.bici + '"? El sticker QR deja de funcionar.')) return; try { await rpc('taller_pasaporte_borrar', { p_id: id }); d.close(); verPasaportes(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
   }
 
   // ---- G59i 🧩 🔁 Plan de mantención: el cliente paga al mes → N visitas incluidas + % de descuento al usarlo en la orden
@@ -1943,7 +1943,7 @@
   let PL = null;
   async function verPlanes() {
     body().innerHTML = '<p class="empty">Cargando…</p>';
-    try { PL = await rpc('taller_planes'); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { PL = await rpc('taller_planes'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (PL.bloqueado) { body().innerHTML = modOfrecer('plan_mant', '🔁 Plan de mantención', 'Tus clientes pagan al mes y tienen visitas incluidas y descuento. Tú tienes plata segura cada mes y ellos vuelven siempre.'); return; }
     const S = PL.socios, pv = S.filter((s) => s.activa && s.dias <= 5 && s.dias >= -7), al = S.filter((s) => s.activa && s.dias > 5), ven = S.filter((s) => !s.activa || s.dias < -7);
     const fila = (s) => '<li class="clic" data-so="' + s.id + '"' + fxA({ est: !s.activa || s.dias < -7 ? 'vencida' : s.dias <= 5 ? 'porvencer' : 'vigente', plan: s.plan_nombre || '', nombre: s.nombre,
@@ -1988,12 +1988,12 @@
         await rpc('taller_plan_guardar', { p: { id: nuevo ? null : p.id, nombre: q1('#plN').value, precio: App.numero(q1('#plP').value), visitas: +q1('#plV').value, descuento: +q1('#plD').value,
           incluye: q1('#plI').value, activo: q1('#plA') ? q1('#plA').checked : true } });
         d.close(); toast(nuevo ? '🔁 Plan creado: ahora suma clientes' : '💾 Guardado'); verPlanes();
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
-    const xb = q1('#plX'); if (xb) xb.onclick = async () => { if (!await confirmar('¿Borrar el plan "' + p.nombre + '"?')) return; try { await rpc('taller_plan_borrar', { p_id: p.id }); d.close(); verPlanes(); } catch (e) { toast(e.message); } };
+    const xb = q1('#plX'); if (xb) xb.onclick = async () => { if (!await confirmar('¿Borrar el plan "' + p.nombre + '"?')) return; try { await rpc('taller_plan_borrar', { p_id: p.id }); d.close(); verPlanes(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
   }
   async function editarSocio(s, base, alGuardar) {
-    if (!PL || !PL.planes) { try { PL = await rpc('taller_planes'); } catch (e) { toast(e.message); return; } }
+    if (!PL || !PL.planes) { try { PL = await rpc('taller_planes'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); return; } }
     if (!P.dueno) { if (s) toast(s.nombre + ': ' + venceSocio(s) + (s.vigente ? ' · quedan ' + s.quedan + ' de ' + s.visitas + ' visitas este mes' : '') + '. Para cobrar, pídele al dueño.'); return; }
     const nuevo = !s; s = s || Object.assign({ nombre: '', telefono: '', bici: '', plan: (PL.planes.find((p) => p.activo) || {}).id, activa: true }, base || {});
     const planes = PL.planes.filter((p) => p.activo || p.id === s.plan);
@@ -2015,18 +2015,18 @@
         const x = await rpc('taller_socio_guardar', { p: { id: nuevo ? null : s.id, plan: q1('#soP').value, nombre: q1('#soN').value, telefono: q1('#soT').value, bici: q1('#soB').value,
           meses, medio: q1('#soMe').value, activa: activa === undefined ? null : activa } });
         d.close(); toast(meses ? '💰 Cobrado: pagado hasta el ' + App.fCorta(x.hasta) : '💾 Guardado'); fin();
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
     q1('#soC').onclick = () => guardar(+q1('#soM').value);
     const gb = q1('#soG'); if (gb) gb.onclick = () => guardar(0);
     const pa = q1('#soPa'); if (pa) pa.onclick = () => guardar(0, !s.activa);
-    const xb = q1('#soX'); if (xb) xb.onclick = async () => { if (!await confirmar('¿Borrar el plan de ' + s.nombre + '? Se pierde su historial de cobros.')) return; try { await rpc('taller_socio_borrar', { p_id: s.id }); d.close(); fin(); } catch (e) { toast(e.message); } };
+    const xb = q1('#soX'); if (xb) xb.onclick = async () => { if (!await confirmar('¿Borrar el plan de ' + s.nombre + '? Se pierde su historial de cobros.')) return; try { await rpc('taller_socio_borrar', { p_id: s.id }); d.close(); fin(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
   }
   // En la orden: ¿el cliente tiene plan? → ✅ Usar el plan (1 visita + descuento) / ↩️ Quitar.
   async function pintarPlan(r) {
     const el = $('dPlan'); if (!el) return;
     if (!tiene('plan_mant') || !r.telefono) { el.innerHTML = ''; return; }
-    let s = null; try { s = await rpc('taller_plan_orden', { p_reserva: r.id }); } catch (e) { el.innerHTML = ''; return; }
+    let s = null; try { s = await rpc('taller_plan_orden', { p_reserva: r.id }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); el.innerHTML = ''; return; }
     if (!detalle || detalle.id !== r.id) return;
     const abierta = r.estado !== 'completada';
     el.innerHTML = !s ? (P.dueno && abierta ? '<p class="sub" style="margin:8px 0 0"><button class="small ghost" type="button" id="dPlanSumar" data-sin-atras>🔁 Ofrecerle un plan</button></p>' : '') :
@@ -2044,13 +2044,13 @@
         await rpc('taller_plan_usar', { p_reserva: r.id, p_usar: si });
         detalle.plan_desc = si ? s.descuento : 0; totalItems(); pintarPlan(r);
         toast(si ? '🔁 Plan usado' + (s.descuento ? ': −' + s.descuento + '%' : '') : '↩️ Plan quitado');
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
     const u = $('dPlanUsar'); if (u) u.onclick = () => usar(true);
     const qb = $('dPlanQuitar'); if (qb) qb.onclick = () => usar(false);
     const cb = $('dPlanCobrar'); if (cb) cb.onclick = () => editarSocio(s, null, () => pintarPlan(r));
     const sb2 = $('dPlanSumar'); if (sb2) sb2.onclick = async () => {
-      try { PL = await rpc('taller_planes'); } catch (e) { toast(e.message); return; }
+      try { PL = await rpc('taller_planes'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); return; }
       if (!PL.planes.some((p) => p.activo)) { toast('Primero crea un plan en Más → 🔁 Planes'); return; }
       editarSocio(null, { nombre: r.nombre, telefono: r.telefono, bici: r.bici }, () => pintarPlan(r));
     };
@@ -2064,7 +2064,7 @@
   async function verGarantias() {
     body().innerHTML = '<p class="empty">Cargando…</p>';
     let s;
-    try { s = await rpc('taller_garantias'); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { s = await rpc('taller_garantias'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (s.bloqueado) { body().innerHTML = modOfrecer('garantias', '🛡️ Garantías', 'Al entregar, le das garantía del trabajo, de los repuestos o de la bici usada. El cliente la ve en su link y la usa en 1 toque: tú recibes el aviso.'); return; }
     const L = s.garantias, rec = L.filter((g) => g.reclamo === 'abierto'), pv = L.filter((g) => g.reclamo !== 'abierto' && g.dias >= 0 && g.dias <= 15),
       vig = L.filter((g) => g.reclamo !== 'abierto' && g.dias > 15), ven = L.filter((g) => g.reclamo !== 'abierto' && g.dias < 0);
@@ -2088,7 +2088,7 @@
   }
   async function editarGarantia(id, base, alGuardar) {
     let g = null;
-    try { g = id ? await rpc('taller_garantia', { p_id: id }) : base.reserva ? await rpc('taller_garantia', { p_id: null, p_reserva: base.reserva }) : null; } catch (e) { toast(e.message); return; }
+    try { g = id ? await rpc('taller_garantia', { p_id: id }) : base.reserva ? await rpc('taller_garantia', { p_id: null, p_reserva: base.reserva }) : null; } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); return; }
     const nueva = !g;
     if (nueva) g = Object.assign({ nombre: '', telefono: '', bici: '', cubre: 'trabajo', detalle: '', meses: 3, reclamo: '' }, base);
     const ab = g.reclamo === 'abierto';
@@ -2116,16 +2116,16 @@
         d.close(); toast(nueva ? '🛡️ Garantía lista: envíasela al cliente' : '💾 Guardado');
         fin(nid);
         if (nueva) editarGarantia(nid, null, alGuardar);
-      } catch (err) { toast(err.message); }
+      } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
     const resolver = async (est) => {
       const t = await pedirTexto(est === 'resuelto' ? '✅ Lo arreglé' : '❌ No lo cubre', est === 'resuelto' ? 'Qué hiciste (lo ve el cliente)' : 'Por qué no lo cubre (lo ve el cliente)', '');
       if (t === null) return;
-      try { await rpc('taller_garantia_resolver', { p_id: g.id, p_estado: est, p_resp: t }); d.close(); toast(est === 'resuelto' ? '✅ Reclamo resuelto' : '❌ Respondido'); fin(g.id); } catch (e) { toast(e.message); }
+      try { await rpc('taller_garantia_resolver', { p_id: g.id, p_estado: est, p_resp: t }); d.close(); toast(est === 'resuelto' ? '✅ Reclamo resuelto' : '❌ Respondido'); fin(g.id); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
     const okb = q1('#gaOk'); if (okb) okb.onclick = () => resolver('resuelto');
     const nob = q1('#gaNo'); if (nob) nob.onclick = () => resolver('rechazado');
-    const xb = q1('#gaX'); if (xb) xb.onclick = async () => { if (!await confirmar('¿Borrar la garantía de "' + (g.bici || 'la bici') + '"? El link del cliente deja de funcionar.')) return; try { await rpc('taller_garantia_borrar', { p_id: g.id }); d.close(); fin(null); } catch (e) { toast(e.message); } };
+    const xb = q1('#gaX'); if (xb) xb.onclick = async () => { if (!await confirmar('¿Borrar la garantía de "' + (g.bici || 'la bici') + '"? El link del cliente deja de funcionar.')) return; try { await rpc('taller_garantia_borrar', { p_id: g.id }); d.close(); fin(null); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); } };
   }
 
   // ---- G59g 🧩 🚐 Mecánico a domicilio: ruta del día (orden ▲▼, Google Maps) + "Voy en camino"
@@ -2133,7 +2133,7 @@
   const mapa = (x) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(lugar(x));
   const waCamino = (x) => App.wa(x.telefono, 'Hola ' + x.nombre.split(' ')[0] + ' 👋 Somos de ' + P.taller.nombre + ': 🚐 vamos en camino a ' + lugar(x) + '. Tu orden: ' + App.ROOT + 'r/?t=' + x.token);
   async function enCamino(x, alListo) {
-    try { await rpc('taller_en_camino', { p_id: x.id }); } catch (e) { toast(e.message); return; }
+    try { await rpc('taller_en_camino', { p_id: x.id }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); return; }
     toast('🚐 Avisado'); if (alListo) alListo();
   }
   let rutaDia = 0;  // 0 = hoy, 1 = mañana
@@ -2142,7 +2142,7 @@
     const hoy = new Date(P.hoy + 'T12:00:00'); hoy.setDate(hoy.getDate() + rutaDia);
     const fecha = hoy.toISOString().slice(0, 10);
     let s;
-    try { s = await rpc('taller_ruta', { p_fecha: fecha }); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { s = await rpc('taller_ruta', { p_fecha: fecha }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (s.bloqueado) { body().innerHTML = modOfrecer('domicilio', '🚐 Mecánico a domicilio', 'Tus clientes reservan con su dirección y pagan la visita. Ves la ruta del día en orden, la abres en Google Maps y les avisas “🚐 Vamos en camino”.'); return; }
     const c = s.config, L = s.paradas;
     const ruta = L.length ? 'https://www.google.com/maps/dir/?api=1' + (s.origen ? '&origin=' + encodeURIComponent(s.origen) : '') + '&destination=' + encodeURIComponent(lugar(L[L.length - 1])) +
@@ -2163,7 +2163,7 @@
         '<div class="btns"><button id="dmG" type="button">💾 Guardar</button></div></div>' : '');
     const mover = async (i, j) => {
       const ids = L.map((x) => x.id); [ids[i], ids[j]] = [ids[j], ids[i]];
-      try { await rpc('taller_ruta_orden', { p_ids: ids }); verDomicilio(); } catch (e) { toast(e.message); }
+      try { await rpc('taller_ruta_orden', { p_ids: ids }); verDomicilio(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
     body().onclick = async (e) => {
       const d = e.target.closest('[data-d]'); if (d) { rutaDia = +d.dataset.d; verDomicilio(); return; }
@@ -2173,7 +2173,7 @@
       const o = e.target.closest('[data-ord]'); if (o) { const id = o.dataset.ord; if (hojaMas) hojaMas.h.cerrar(); setTimeout(() => { volverA = 'hoy'; abrirDetalle(id); }, 300); return; }
       if (e.target.closest('#dmG')) {
         try { await rpc('taller_domicilio_config', { p: { activo: body().querySelector('#dmA').checked, recargo: +body().querySelector('#dmR').value || 0, zona: body().querySelector('#dmZ').value } }); toast('💾 Guardado'); verDomicilio(); }
-        catch (err) { toast(err.message); }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
       }
     };
   }
@@ -2190,7 +2190,7 @@
         (r.telefono ? '<button class="alt" id="doW" type="button">🚐 Voy en camino</button>' : '') + '</div>' : ''));
     const q1 = (s) => d.querySelector(s);
     const guardar = async (p, msg) => {
-      try { await rpc('taller_domicilio', { p_id: r.id, p }); d.close(); toast(msg); if (alGuardar) alGuardar(); } catch (e) { toast(e.message); }
+      try { await rpc('taller_domicilio', { p_id: r.id, p }); d.close(); toast(msg); if (alGuardar) alGuardar(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
     q1('#doG').onclick = () => guardar({ direccion: q1('#doD').value, comuna: q1('#doC').value, ref: q1('#doR').value, recargo: q1('#doX') ? q1('#doX').checked : undefined }, '🚐 Guardado');
     const qb = q1('#doQ'); if (qb) qb.onclick = async () => { if (await confirmar('¿Ya no es a domicilio? Se quita la dirección y el recargo de la visita.')) guardar(null, '🏪 Ahora es en el taller'); };
@@ -2225,12 +2225,12 @@
         '<div class="btns"><button id="qCrear">Crear cuenta</button></div><p class="err" id="qErr"></p>'
         : '<div class="aviso"><div class="grow">⭐ El equipo es una función Premium.</div><button class="small gold" data-m="plan">Ver Premium</button></div>') : '') + '</div>';
     body().querySelectorAll('select[data-pu]').forEach((s) => s.onchange = async () => {
-      try { await rpc('taller_equipo_puesto', { p_id: s.dataset.pu, p_puesto: s.value }); toast('✅ Puesto: ' + PUESTO[s.value]); await cargarPanel(); verEquipo(); } catch (err) { toast(err.message); }
+      try { await rpc('taller_equipo_puesto', { p_id: s.dataset.pu, p_puesto: s.value }); toast('✅ Puesto: ' + PUESTO[s.value]); await cargarPanel(); verEquipo(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     });
     body().onclick = async (e) => {
       const m = e.target.closest('[data-m]'); if (m && !m.closest('#mSeg')) { verMas(m.dataset.m); return; }
       const b = e.target.closest('[data-q]'); if (!b) return;
-      try { await rpc('taller_equipo_suspender', { p_id: b.dataset.q, p_suspender: b.dataset.s === '1' }); await cargarPanel(); verEquipo(); } catch (err) { toast(err.message); }
+      try { await rpc('taller_equipo_suspender', { p_id: b.dataset.q, p_suspender: b.dataset.s === '1' }); await cargarPanel(); verEquipo(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
     const bc = $('qCrear');
     if (bc) bc.onclick = async () => {
@@ -2241,12 +2241,12 @@
         await App.crearCuenta(d);
         await cargarPanel();
         const np = (P.equipo || []).find((p) => p.email === d.email.toLowerCase());
-        if (np) await rpc('taller_equipo_puesto', { p_id: np.id, p_puesto: $('qP').value }).catch((e) => toast('⚠️ Puesto: ' + e.message));
+        if (np) await rpc('taller_equipo_puesto', { p_id: np.id, p_puesto: $('qP').value }).catch((e) => { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); return toast('⚠️ Puesto: ' + e.message); });
         const msg = App.mensajeAcceso({ nombre: d.nombre.split(' ')[0], email: d.email, password: d.password, lugar: P.taller.nombre });
         await cargarPanel(); verEquipo();
         modal('<h2>✅ Cuenta creada</h2><p class="muted">Envíale sus datos de acceso:</p><pre class="link" style="white-space:pre-wrap;font:inherit">' + esc(msg) + '</pre>' +
           '<div class="btns"><button class="ghost" data-cerrar>Cerrar</button>' + (d.telefono ? '<a class="btn" target="_blank" rel="noopener" href="' + App.wa(d.telefono, msg) + '">📲 Enviar por WhatsApp</a>' : '') + '</div>');
-      } catch (e) { $('qErr').textContent = e.message; bc.disabled = false; bc.textContent = 'Crear cuenta'; }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('qErr').textContent = e.message; bc.disabled = false; bc.textContent = 'Crear cuenta'; }
     };
   }
 
@@ -2265,7 +2265,7 @@
   async function verStats() {
     body().innerHTML = '<p class="empty">Cargando…</p>';
     let s;
-    try { s = await rpc('taller_estadisticas'); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { s = await rpc('taller_estadisticas'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (s.bloqueado) {
       body().innerHTML = (s.mes_reservas != null ? '<div class="stats"><div class="card"><span>📅 Reservas este mes</span><b>' + s.mes_reservas + '</b></div>' +
         '<div class="card"><span>💰 Ingresos este mes</span><b>' + plata(s.mes_ingresos) + '</b></div></div>' : '') +
@@ -2317,7 +2317,7 @@
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
         App.descargar(url, 'reporte-' + (P.taller.slug || 'taller') + '-' + d1 + '-a-' + d2 + '.csv'); setTimeout(() => URL.revokeObjectURL(url), 5000);
         toast('📥 Reporte con ' + L.length + ' cobros');
-      } catch (e) { toast(e.message); }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); }
     };
   }
   function bloqueadoPremium(t, d, mod) {
@@ -2354,15 +2354,15 @@
         try {
           await rpc('taller_recordatorio_guardar', { p: { telefono: tel(), nombre: nuevo ? q('#rcN').value : c.nombre, desde: q('#rcD').value, cada: App.numero(q('#rcC').value), veces: App.numero(q('#rcV').value), nota: q('#rcQ').value } });
           d.close(); toast('⏰ Recordatorio guardado'); if (alGuardar) alGuardar();
-        } catch (x2) { e.target.disabled = false; q('#rcErr').textContent = x2.message; }
+        } catch (x2) { window.CFX_ERRORES && CFX_ERRORES.falla(x2, 'taller'); e.target.disabled = false; q('#rcErr').textContent = x2.message; }
       };
       const bb = q('#rcB'); if (bb) bb.onclick = async () => {
         if (!await confirmar('¿Quitar el recordatorio de ' + (c.nombre || 'este cliente') + '? Vuelve al recordatorio general del taller.')) return;
-        try { await rpc('taller_recordatorio_borrar', { p_tel: tel() }); d.close(); toast('Recordatorio quitado'); if (alGuardar) alGuardar(); } catch (x2) { q('#rcErr').textContent = x2.message; }
+        try { await rpc('taller_recordatorio_borrar', { p_tel: tel() }); d.close(); toast('Recordatorio quitado'); if (alGuardar) alGuardar(); } catch (x2) { window.CFX_ERRORES && CFX_ERRORES.falla(x2, 'taller'); q('#rcErr').textContent = x2.message; }
       };
     };
     if (nuevo) { pintar({ cada: (P.taller || {}).meses_mantencion || 6, veces: 1, desde: P.hoy }); return; }
-    try { pintar(await rpc('taller_recordatorio_ver', { p_tel: c.telefono })); } catch (e) { q('#rcF').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+    try { pintar(await rpc('taller_recordatorio_ver', { p_tel: c.telefono })); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); q('#rcF').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
   }
 
   // ---- G196 #12 🎟️ Puntos y premios (módulo 'puntos'): cada $X cobrado = 1 punto; se canjean por los premios del taller.
@@ -2370,7 +2370,7 @@
   async function verPuntos() {
     body().innerHTML = '<p class="empty">Cargando…</p>';
     let x;
-    try { x = await rpc('taller_puntos', { p_tel: '' }); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { x = await rpc('taller_puntos', { p_tel: '' }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (x.bloqueado) {
       body().innerHTML = '<div class="card"><h2>🎟️ Puntos y premios <span class="pill pro">🧩 MÓDULO</span></h2><p class="muted">Cada $5.000 que gasta tu cliente suma 1 punto. Los canjea por premios que tú eliges: vuelve por su premio.</p>' +
         '<div class="btns"><button type="button" data-sin-atras data-ofrecer="puntos">🧩 Ver el módulo</button></div></div>';  // G198 #12: siempre (apagado → lo dice)
@@ -2395,7 +2395,7 @@
       z.querySelector('#ptOk').onclick = async (e) => {
         e.target.disabled = true;
         try { x.cfg = await rpc('taller_puntos_cfg', { p: { cada: App.numero(z.querySelector('#ptC').value), premios: L } }); L = x.cfg.premios.map((p) => ({ t: p.t, pts: p.pts })); cada = x.cfg.cada; toast('🎟️ Puntos guardados'); pintar(); }
-        catch (x2) { e.target.disabled = false; z.querySelector('#ptErr').textContent = x2.message; }
+        catch (x2) { window.CFX_ERRORES && CFX_ERRORES.falla(x2, 'taller'); e.target.disabled = false; z.querySelector('#ptErr').textContent = x2.message; }
       };
     };
     pintar();
@@ -2425,18 +2425,18 @@
           const r = await rpc('taller_puntos_canjear', { p_tel: c.telefono, p_premio: +b.dataset.cj, p_reserva: reservaId || null });
           if (reservaId && detalle && detalle.id === reservaId && $('dItems')) { items.push({ nombre: ('🎁 Premio: ' + r.premio).slice(0, 100), cant: 1, precio: 0 }); pintarItems(); await guardarTrabajo(true).catch(() => {}); }
           toast('🎁 Canjeado: ' + r.premio); pintar(Object.assign(x, r, { canjes: [{ premio: r.premio, pts: r.pts, at: new Date().toISOString() }].concat(x.canjes || []) }));
-        } catch (x2) { b.disabled = false; q('#pcErr').textContent = x2.message; }
+        } catch (x2) { window.CFX_ERRORES && CFX_ERRORES.falla(x2, 'taller'); b.disabled = false; q('#pcErr').textContent = x2.message; }
       };
     };
     try { const x = await rpc('taller_puntos', { p_tel: c.telefono }); if (x.bloqueado) { d.close(); ofrecer('puntos'); return; } pintar(x); }
-    catch (e) { q('#pcZ').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); q('#pcZ').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
   }
 
   // ---- Recordatorios de mantención (Premium)
   async function verRecordar() {
     body().innerHTML = '<p class="empty">Cargando…</p>';
     let s;
-    try { s = await rpc('taller_recordatorios'); } catch (e) { body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { s = await rpc('taller_recordatorios'); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (s.bloqueado) { body().innerHTML = bloqueadoPremium('🔔 Recordatorios de mantención', 'Ve qué clientes ya deberían volver y escríbeles con un toque. Con cuenta, les avisamos solos.', 'mantencion'); return; }
     const prog = s.programados || [];
     body().innerHTML = '<div class="card"><h2>🔔 Les toca mantención</h2><p class="muted" style="margin-top:0">Clientes cuya próxima mantención es en los próximos 15 días o ya pasó, y que no han vuelto a reservar.</p><ul class="list" id="rcLista">' +
@@ -2473,14 +2473,14 @@
       if (k === 'sop') window.open(App.wa(sop, 'Hola 👋 Soy ' + yo.nombre + ' de ' + P.taller.nombre + ' (BiciTaller).'), '_blank', 'noopener');
       else if (k === 'salir') App.salir();
       else if (k === 'verif') CFX_VERIFICAR.abrir({ rpc });
-      else if (k === 'respaldo') { try { CFX_RESPALDO.excel('respaldo-' + P.taller.nombre, await rpc('mi_respaldo')); toast('💾 Respaldo descargado'); } catch (err) { toast(err.message); } }
-      else if (k === 'limpiar') { if (!await confirmar('¿Borrar todos los comprobantes ya revisados? No se puede deshacer.')) return; try { const n = await rpc('taller_limpiar_comprobantes'); toast('🧹 ' + n + ' borrados'); } catch (err) { toast(err.message); } }
+      else if (k === 'respaldo') { try { CFX_RESPALDO.excel('respaldo-' + P.taller.nombre, await rpc('mi_respaldo')); toast('💾 Respaldo descargado'); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
+      else if (k === 'limpiar') { if (!await confirmar('¿Borrar todos los comprobantes ya revisados? No se puede deshacer.')) return; try { const n = await rpc('taller_limpiar_comprobantes'); toast('🧹 ' + n + ' borrados'); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
     };
   }
 
   /* ---------- Inicio ---------- */
   try { await Promise.all([cargarPanel(), cargarCatalogo()]); }
-  catch (e) { $('cargando').textContent = '⚠️ ' + e.message; return; }
+  catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   $('cargando').classList.add('hidden');
   App.campana($('campana'));
   App.chatBoton($('chatBtn'));

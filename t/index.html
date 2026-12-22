@@ -136,7 +136,7 @@
   if (!slug) { $('cargando').textContent = 'Enlace no válido. Pídele al taller su enlace.'; return; }
   const [pub] = await Promise.all([App.cargarPublica()]);
   let t;
-  try { t = await App.rpc('taller_publico', { p_slug: slug }); } catch (e) { $('cargando').textContent = '⚠️ ' + e.message; return; }
+  try { t = await App.rpc('taller_publico', { p_slug: slug }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   if (!t) { $('cargando').textContent = 'Este taller no está disponible.'; return; }
   let yo = null;
   try { yo = await App.refrescar(); } catch (e) { yo = null; }
@@ -285,7 +285,7 @@
     dia = null; hora = null; $('horas').innerHTML = '';
     $('dias').innerHTML = '<span class="muted">Buscando días…</span>';
     let ds = [];
-    try { ds = await App.rpc('dias_libres', { p_taller: t.id, p_min: mins }); } catch (e) { $('dias').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
+    try { ds = await App.rpc('dias_libres', { p_taller: t.id, p_min: mins }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('dias').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
     $('dias').innerHTML = ds.length ? ds.map((f) => '<button type="button" data-f="' + f + '">' + App.DIAS[App.fechaDe(f).getDay()] + '<b>' + App.fechaDe(f).getDate() + '</b>' +
       App.fechaDe(f).toLocaleDateString('es-CL', { month: 'short' }) + '</button>').join('') : '<span class="muted">No quedan horas disponibles. Escríbele al taller.</span>';
     if (ds.length) elegirDia(ds[0]);
@@ -296,7 +296,7 @@
     $('dias').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.f === f));
     $('horas').innerHTML = '<span class="muted">Buscando horas…</span>';
     let hs = [];
-    try { hs = await App.rpc('horas_libres', { p_taller: t.id, p_fecha: f, p_min: mins }); } catch (e) { $('horas').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
+    try { hs = await App.rpc('horas_libres', { p_taller: t.id, p_fecha: f, p_min: mins }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('horas').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
     $('horas').innerHTML = hs.length ? hs.map((h) => '<button type="button" data-h="' + h + '"' + (vip(f, h) ? ' class="vip' + (cerrada(f, h) ? ' lock' : '') + '"' : '') + '>' +
       (vip(f, h) ? (cerrada(f, h) ? '🔒 ' : '⭐ ') : '') + h + '</button>').join('') : '<span class="muted" style="grid-column:1/-1">Sin horas este día.</span>';
     const hayVip = hs.some((h) => vip(f, h));
@@ -351,7 +351,7 @@
       if (aCasa) { try { await App.rpc('reserva_domicilio', { p_token: r.token, p: { direccion: $('fDir').value, comuna: $('fCom').value, ref: $('fRef').value } }); } catch (e) { /* la reserva ya quedó: la dirección se puede dar por WhatsApp */ } }
       try { const l = JSON.parse(localStorage.getItem('bt:reservas') || '[]'); l.unshift(r.token); localStorage.setItem('bt:reservas', JSON.stringify(l.slice(0, 20))); } catch (e) { /* sin espacio */ }
       location.href = '../r/?t=' + r.token;
-    } catch (e) {
+    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't');
       $('fErr').textContent = e.message; b.disabled = false; b.textContent = 'Reservar';
       if (/ya no está disponible/.test(e.message)) elegirDia(dia);
     }

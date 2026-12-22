@@ -76,7 +76,7 @@
   await App.cargarPublica();
   let b;
   const cargar = async () => {
-    try { b = await App.rpc('pasaporte_ver', { p_token: token, p_clave: clave }); } catch (e) { $('cargando').textContent = '⚠️ ' + e.message; return; }
+    try { b = await App.rpc('pasaporte_ver', { p_token: token, p_clave: clave }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'p'); $('cargando').textContent = '⚠️ ' + e.message; return; }
     if (!b) { $('cargando').textContent = 'Este pasaporte ya no está activo.'; return; }
     pintar();
   };
@@ -126,7 +126,7 @@
       if (!x.ok) throw new Error(x.error);
       App.toast(b.robada ? '✅ Aviso de robo quitado' : '🚨 Reportada: le avisamos al taller');
       await cargar();
-    } catch (e) { App.toast(e.message); }
+    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'p'); App.toast(e.message); }
     $('bRobo').disabled = false;
   };
   await cargar();
@@ -136,7 +136,7 @@
   if (b.es_dueno) {
     setInterval(async () => {
       if (document.hidden || !b.robada || document.querySelector('dialog[open]')) return;
-      try { const x = await App.rpc('pasaporte_ver', { p_token: token, p_clave: clave }); if (x) { b = x; $('ras').innerHTML = App.rastros(b.rastros); App.mapas($('ras')); $('cRas').classList.remove('hidden'); } } catch (e) { /* sin señal: reintenta */ }
+      try { const x = await App.rpc('pasaporte_ver', { p_token: token, p_clave: clave }); if (x) { b = x; $('ras').innerHTML = App.rastros(b.rastros); App.mapas($('ras')); $('cRas').classList.remove('hidden'); } } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'p'); /* sin señal: reintenta */ }
     }, 15000);
     return;
   }
