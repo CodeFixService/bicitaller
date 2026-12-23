@@ -30,6 +30,7 @@
   let P = null;           // taller_panel()
   let servicios = [], promos = [];
   let vista = 'hoy';
+  let recien = false;  // G227: el Inicio que se pinta al abrir usa el panel que acaba de llegar
 
   /* ---------- Carga ---------- */
   async function cargarPanel() {
@@ -139,7 +140,7 @@
   }
   async function pintarHoy() {
     buscadorInicio();
-    try { await cargarPanel(); } catch (e) { /* sin red: usa lo último */ }
+    try { if (!recien) await cargarPanel(); } catch (e) { /* sin red: usa lo último */ }
     const t = P.taller, hoy = P.hoy;
     // Lo que falta para recibir reservas online
     const falta = [];
@@ -165,11 +166,14 @@
         : 'Reservas online este mes: ' + P.uso.reservas_mes + ' de ' + P.plan.limites.reservas_mes + '.') + '</p>' +
       '<div class="btns"><button class="' + (prem ? 'alt' : 'gold') + '" data-m="plan">' + (prem ? 'Ver mi plan' : '⭐ Activar Premium') + '</button></div></div>' : '';
     let lista = [];
+    // G227 🚀 las 5 a la vez (antes las 4 de abajo esperaban a la primera)
+    const otras = Promise.all([reservas(hoy, hoy, ['en_revision']), reservas(hoy, hoy, ['cancelada']).then((l) => l.filter((r) => r.abono_estado === 'devolver')),
+      reservas(hoy, App.sumarDias(hoy, 120), ['por_pagar']), reservas(hoy, hoy, EN_TALLER)]);
+    otras.catch(() => { /* se ataja abajo */ });
     try { lista = await reservas(hoy, hoy, null); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('hHoy').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     let rev = [], dev = [], pag = [], taller = [];
     try {
-      [rev, dev, pag, taller] = await Promise.all([reservas(hoy, hoy, ['en_revision']), reservas(hoy, hoy, ['cancelada']).then((l) => l.filter((r) => r.abono_estado === 'devolver')),
-        reservas(hoy, App.sumarDias(hoy, 120), ['por_pagar']), reservas(hoy, hoy, EN_TALLER)]);
+      [rev, dev, pag, taller] = await otras;
     } catch (e) { /* sin red */ }
     pintarReferidos();
     const hoyAct = lista.filter((r) => !['cancelada', 'rechazada', 'expirada', 'por_pagar'].includes(r.estado));
@@ -2512,7 +2516,9 @@
   document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => { if (b.dataset.v !== 'detalle') volverA = b.dataset.v; }));
   const h = location.hash.slice(1);
   const hm = /^mas\/(\w+)$/.exec(h);
+  recien = true;
   if (h === 'plan') { subMas = 'plan'; showOrig('mas'); }
   else if (hm) { subMas = hm[1]; showOrig('mas'); }
   else showOrig(['hoy', 'agenda', 'reservas', 'clientes', 'mas'].includes(h) ? h : 'hoy');
+  recien = false;
 })();
