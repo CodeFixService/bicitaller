@@ -289,3 +289,89 @@ input[type=time].hora { min-width: 0; flex: 1 1 0; padding: 8px 4px; font-size: 
 .bt-pts span { font-size: 15px; color: var(--cfx-texto-2, #6b7280); }
 /* G225 · Botones de Hoy: con aire a 320 px; el mecánico no ve Caja, así que Presupuesto usa la línea completa. */
 #cAcc .alt{padding-inline:8px}body.mec #cAcc #hPres{grid-column:1/-1}
+
+/* ===== G228 📐 Todo cuadradito (medido con centromando/pruebas/alineado.js). Solo aspecto. ===== */
+/* Letra de color: legible en claro y oscuro (variables de tema.css). El verde de los botones no cambia. */
+:root { --cfx-marca-osc: 76%; }
+a { color: var(--cfx-marca-tx, var(--brand)); }
+.alt { color: var(--cfx-marca-tx, var(--brand)) !important; }
+.danger, .items .it .ap.no { color: var(--cfx-mal-tx, var(--bad)) !important; }
+.err, .pill.bad { color: var(--cfx-mal-tx, var(--bad)); }
+.pill.ok, .items .it .ap.si, #dCodR.ok { color: var(--cfx-ok-tx, var(--ok)); }
+.pill.warn, .items .it .ap.pend { color: var(--cfx-aviso-tx, var(--warn)); }
+.items .it .fd label, footer.pie button, html .mecs button.on, .bt-pts b { color: var(--cfx-marca-tx, var(--brand)); }
+html :is(.p-robada, .g-big) .sub { opacity: 1; }
+.aviso .alt { background: var(--card) !important; }
+[style*="color:var(--brand)"] { color: var(--cfx-marca-tx, var(--brand)) !important; }
+[style*="color:var(--warn)"] { color: var(--cfx-aviso-tx, var(--warn)) !important; }
+[style*="color:var(--bad)"] { color: var(--cfx-mal-tx, var(--bad)) !important; }
+/* Ícono de color sobre un botón pintado: del color de la letra (el ✅ verde no se veía en "Aprobar", ni la ⭐ en "Activar Premium"). */
+:is(button, .btn):not(.alt, .ghost, .danger, .opc, .cfx-fila, [class*="cfx"]):is(.btns *, .aviso *, .list *) > .ic-e, .okb > .ic-e, .gold > .ic-e, :is(.p-robada, .g-big) .ic-e { color: inherit !important; }
+/* Título: ícono y texto a 8 px y en la misma línea. */
+:is(.card, dialog) h2 > .ic-e:first-child { margin-right: 0; }
+:is(.card, dialog) h2:has(> .ic-e:first-child):not(:has(> :is(span:not(.ic-e), small, .grow))) { flex-wrap: nowrap; align-items: flex-start; }
+:is(.card, dialog) h2:not(:has(> :is(.pill, .grow))) > .ic-e:first-child { height: 1.5em; }
+/* Lo último de una tarjeta o ventana termina en su relleno: el aviso de error vacío no guarda un renglón. */
+.err:empty { min-height: 0; margin: 0; }
+.card > p:last-child { margin-bottom: 0; }
+/* Campos que se apilan en el celular: la misma separación que los demás; en fila, los campos a la misma altura. */
+.row:has(> div > label) { row-gap: 0; align-items: flex-end; }
+.row :is(input[type=date], input[type=time]:not(.hora)) { height: 50px; }
+#v-agenda > .row > button { min-height: 50px; }
+/* Casillas pegadas al borde; un texto con enlace sigue de corrido en vez de partirse en columnas. */
+input[type=checkbox], input[type=radio] { margin: 0; min-width: 20px; }
+label.check:has(> a) { display: block; position: relative; padding-left: 30px; }
+label.check:has(> a) > input { position: absolute; left: 0; top: 1px; }
+.check > .ic-e { margin-right: 0; }
+/* Órdenes: cada bici en su tarjeta (salía un botón verde con el nombre partido letra a letra). */
+.fila-o { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 12px 14px; font-weight: 500; overflow-wrap: break-word; background: var(--field); color: var(--text); border: 1px solid var(--line); }
+/* Reserva en la lista: el nombre junto a su estado y los datos a todo el ancho. */
+.card.clic > div:first-child > .pill { flex: none; }
+@media (max-width: 480px) {
+  .card.clic > div:first-child:has(> .grow + .pill) { gap: 2px 8px !important; }
+  .card.clic > div:first-child:has(> .grow + .pill) > .grow { display: contents; }
+  .card.clic > div:first-child > .grow > b { flex: 1 1 110px; min-width: 0; }
+  .card.clic > div:first-child > .grow > .sub { order: 2; flex: 1 1 100%; }
+  .card.clic > div:first-child > .pill { order: 1; }
+  #activas > .card > div { flex-wrap: wrap; }
+  #activas > .card > div > div { flex: 1 1 130px; min-width: 0; }
+  /* Filas con foto, texto y botones: si el texto queda muy angosto, los botones bajan a la derecha. */
+  .list li:has(> .grow) { flex-wrap: wrap; row-gap: 8px; }
+  .list li > .grow { flex: 1 1 120px; }
+  .list li[data-rp] > .grow { flex-basis: calc(100% - 64px); }
+  .list li > .grow + :is(button, .btn, .pill, .precio) { margin-left: auto; }
+  .btns:has(> :nth-child(2 of :not(.hidden, [hidden], input, label))) > :is(button, .btn) { flex-grow: 1; }
+}
+/* Opciones con casilla (adicionales): mismas esquinas que las demás. */
+.opc { border-radius: var(--r-sm); }
+/* Aviso con botón: el botón de su alto, no estirado. */
+.aviso { align-items: center; }
+.aviso > :is(button, .btn) { flex: none; }
+/* Link largo: se corta en los guiones, no en mitad de palabra. */
+.link { word-break: normal; overflow-wrap: anywhere; }
+/* Puntos de la revisión: el nombre cabe entero ("Neumáticos", "Suspensión"). */
+html div.check:has(> button) { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+div.check button { padding-inline: 10px; }
+@media (max-width: 360px) { html div.check:has(> button) { grid-template-columns: repeat(2, minmax(0, 1fr)); } html div.check button { padding-inline: 8px; font-size: 15px; } }
+/* Pestañas, tablero y premios: 40 px para el dedo, parejos con el campo de al lado. */
+.seg button { min-height: 40px; }
+html .mecs button, .fab-notas > button.chip { min-height: 40px; }
+html .tablero .tj .btns button, html .tnd .pr .ct button { min-height: 40px; }
+.list li select.small { min-height: 40px; }
+.bt-pr > button.cfx-redondo { width: 50px !important; height: 50px !important; }
+/* Perfil: "Subir logo" y "Quitar" con aire entre los dos. */
+.hero > .grow > :is(button, .btn).small { margin-block: 2px !important; }
+html .swatches button { width: 40px; height: 40px; }
+#uFotos button[data-fb]::before { content: ''; position: absolute; inset: -7px; }
+/* Tienda: lo agotado se apaga en la foto; el texto se sigue leyendo. */
+html .tnd .pr.agot { opacity: 1; }
+.tnd .pr.agot .im { opacity: .5; }
+/* Orden: la ✕ de cada arreglo termina en el borde de la tarjeta; Ficha técnica separada de la siguiente. */
+.items .it { grid-template-columns: 70px 1fr 44px; }
+.items .it > button { width: 44px !important; height: 44px !important; align-self: center; }
+#dFicha:not(:empty) { margin-bottom: 14px; }
+/* Bicis usadas en tu página: con nombre largo el precio baja, sin partir la marca. */
+@media (max-width: 480px) { .list li > a:has(> .grow + .precio) { flex-wrap: wrap; row-gap: 4px !important; } .list a > .grow { flex: 1 1 120px; } .list a > .grow + .precio { margin-left: auto; } }
+/* Administración: los botones de cada taller con una sola altura y forma; "Sin calificaciones" en su propia línea. */
+html .acc > :is(button, .btn, a, select) { height: 40px !important; min-height: 40px !important; border-radius: 12px !important; aspect-ratio: auto !important; width: auto !important; min-width: 44px !important; }
+#cLista .grow > span.sub { display: block; }
