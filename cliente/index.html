@@ -135,7 +135,7 @@
       { k: 'calif', ico: '⭐', t: 'Mi calificación como cliente', d: 'Puntualidad y trato', grupo: 'Tu cuenta', nodo: $('cCalif') },
       { k: 'premium', ico: '💎', t: D.premium ? 'Mi Premium' : 'Hazte Premium', dato: D.premium ? 'Premium' : 'Free', grupo: 'Tu cuenta', accion: () => { ver('plan'); scrollTo(0, 0); } },
       { k: 'puntos', ico: '🎟️', t: 'Mis puntos y premios', d: 'Lo que llevas en tu taller', grupo: 'Tu cuenta', nodo: $('cPuntos'), abrir: () => { pintarPuntos(); } },
-      { k: 'tienes', ico: '🚀', t: '¿Tienes un taller?', d: 'Súmalo gratis', grupo: 'Tu cuenta', ir: '../n/#taller' }], { perfil: { alGuardar: () => { Object.assign(yo, App.cuenta); return cargar(); } } }); }
+      { k: 'tienes', ico: '🚀', t: '¿Tienes un taller?', d: 'Súmalo gratis', grupo: 'Tu cuenta', ir: '../n/#taller' }], { ia: false, perfil: { alGuardar: () => { Object.assign(yo, App.cuenta); return cargar(); } } }); }
   }
 
   // Premium: precios y pago comunes a las 6 apps (núcleo: cfx_pago_estado y pagos.js).

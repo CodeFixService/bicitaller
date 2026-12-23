@@ -117,7 +117,7 @@ button:hover, .btn:hover { filter: brightness(1.06); }
 button:active, .btn:active { transform: scale(.98); }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, .btn:focus-visible { outline: 3px solid var(--brand-line); outline-offset: 2px; }
-.alt { background: var(--brand-soft) !important; color: var(--brand) !important; }
+.alt { background: var(--brand-soft) !important; color: color-mix(in srgb, var(--brand) 72%, var(--text)) !important; }
 .ghost { background: var(--field) !important; color: var(--text) !important; border: 1px solid var(--line) !important; }
 .danger { background: color-mix(in srgb, var(--bad) 12%, transparent) !important; color: var(--bad) !important; }
 .okb { background: var(--ok) !important; color: #fff !important; }
@@ -131,6 +131,7 @@ button:focus-visible, .btn:focus-visible { outline: 3px solid var(--brand-line);
 .list { list-style: none; padding: 0; margin: 0; }
 .list li { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .list li:last-child { border-bottom: 0; }
+.list li.muted { display: block; }  /* G225: un texto con íconos no se parte en columnas */
 /* G198 CM #5: stock de cada repuesto = círculo del mismo tamaño, centrado en su fila (columna fija a la izquierda). */
 .list li > .tl-stock { flex: none; align-self: center; box-sizing: border-box; min-width: 32px !important; height: 32px; padding: 0 6px !important; justify-content: center; border-radius: 99px !important; aspect-ratio: auto; font-variant-numeric: tabular-nums; }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -146,10 +147,10 @@ h2.grow, h3.grow { flex: 1 1 200px; overflow-wrap: normal; word-break: normal; }
 /* Etiquetas */
 .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; line-height: 1; padding: 5px 9px;
   border-radius: 99px; background: var(--field); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
-.pill.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); border-color: transparent; }
+.pill.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: color-mix(in srgb, var(--ok) 72%, var(--text)); border-color: transparent; }
 .pill.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); border-color: transparent; }
 .pill.bad { background: color-mix(in srgb, var(--bad) 13%, transparent); color: var(--bad); border-color: transparent; }
-.pill.info { background: color-mix(in srgb, #3b82f6 15%, transparent); color: #2563eb; border-color: transparent; }
+.pill.info { background: color-mix(in srgb, #3b82f6 15%, transparent); color: color-mix(in srgb, #3b82f6 62%, var(--text)); border-color: transparent; }
 .pill.pro { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #3b2300; border-color: transparent; }
 .pill.dark { background: var(--text); color: var(--card); border-color: transparent; }
 .stars { color: var(--gold); letter-spacing: 1px; white-space: nowrap; }
@@ -260,6 +261,7 @@ body:has(> .flotante) main { padding-bottom: 76px; }
 
 /* G91 🚲 horario: las horas caben a 320 px */
 input[type=time].hora { min-width: 0; flex: 1 1 0; padding: 8px 4px; font-size: 15px; text-align: center; }
+@media (max-width: 420px) { input[type=time].hora { font-size: 14px; padding: 8px 2px; } input[type=time].hora::-webkit-calendar-picker-indicator { display: none; } }  /* G225: la hora se ve entera (10:00 p. m.) */
 
 /* Ícono real de la app (icons/icon-192.png) cuando el taller no tiene logo ni ícono propio: ingreso, cabecera y portada. */
 .logo.cfx-app-ico { background: #0b1020 url(../icons/icon-192.png) center / cover no-repeat !important; color: transparent; }
@@ -281,6 +283,9 @@ input[type=time].hora { min-width: 0; flex: 1 1 0; padding: 8px 4px; font-size: 
 /* G196 #12 🎟️ Puntos y premios */
 .bt-pr { display: grid; grid-template-columns: minmax(0, 1fr) 72px auto; gap: 6px; align-items: center; margin: 0 0 6px; }
 .bt-pr input { margin: 0; min-width: 0; }
+@media (max-width: 380px) { .bt-pr { grid-template-columns: minmax(0, 1fr) auto; } .bt-pr input[data-pk=t] { grid-column: 1 / -1; } }
 .bt-pts { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 4px 0 0; }
 .bt-pts b { font-size: 40px; font-weight: 800; color: var(--brand, var(--cfx-marca, #16a34a)); line-height: 1.1; }
 .bt-pts span { font-size: 15px; color: var(--cfx-texto-2, #6b7280); }
+/* G225 · Botones de Hoy: con aire a 320 px; el mecánico no ve Caja, así que Presupuesto usa la línea completa. */
+#cAcc .alt{padding-inline:8px}body.mec #cAcc #hPres{grid-column:1/-1}

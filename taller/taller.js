@@ -1029,7 +1029,7 @@
         const t = b.textContent.replace(/\d+$/, '').replace(/^[^\p{L}]+/u, '').trim();
         return { k: K2[b.dataset.m] || b.dataset.m, ico: ICO[b.dataset.m] || '•', t: b.dataset.m === 'cuenta' ? 'Mi cuenta' : t, d: b.dataset.m === 'cuenta' ? 'Identidad, respaldo y soporte' : '', grupo: GRUPO[b.dataset.m] || 'Tu taller', accion: () => abrirSec(b.dataset.m), ...candado(b.dataset.m) };
       });
-      window.CFX_MENU.montar($('mBody'), L, { perfil: { alGuardar: () => { Object.assign(yo, App.cuenta); } }, categorias: true, nombres: { negocio: 'Tu taller' } });  // G207 🗂️ categorías universales
+      window.CFX_MENU.montar($('mBody'), L, { perfil: { alGuardar: () => { Object.assign(yo, App.cuenta); } }, categorias: true, pro: P.dueno ? undefined : false, nombres: { negocio: 'Tu taller' } });  // G207 🗂️ categorías universales
     }
     if (m) abrirSec(m);
   }
