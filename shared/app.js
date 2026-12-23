@@ -194,9 +194,11 @@
   function usarCola(c) {
     const C = global.CFX_COLA; if (!C || !c || !c.id || colaUid === c.id) return;
     colaUid = c.id; C.usar(sb, { app: 'taller', uid: c.id });
-    let antes = 0;
+    let antes = 0; const esperan = new Set();  // G226: solo lo que de verdad esperó señal (con internet también pasa un segundo por la bandeja)
     C.al((u) => {
-      const n = (u.ops || []).filter((o) => o.app === 'taller' && o.uid === colaUid && o.estado === 'pendiente').length;
+      const pend = (u.ops || []).filter((o) => o.app === 'taller' && o.uid === colaUid && o.estado === 'pendiente');
+      pend.forEach((o) => { if (!navigator.onLine || o.intentos) esperan.add(o.op_id); });
+      const n = pend.filter((o) => esperan.has(o.op_id)).length;
       if (n < antes && navigator.onLine) { toast('✓ Se subió lo anotado sin internet'); global.dispatchEvent(new CustomEvent('bt-cola-subio')); }
       antes = n;
     });
