@@ -1018,6 +1018,7 @@
       hojaMas = { m, h };
     }
     subMas = m;
+    if (m === 'servicios' && window.CFX_TARDE) { CFX_TARDE.traer('pagos').catch(() => { /* sale sin la etiqueta */ }).then(() => { if (subMas === m) F[m](); }); return; }  // G227: CFX_TIPO
     F[m]();
   }
   function verMas(m) {
@@ -1564,6 +1565,7 @@
         '<div class="btns"><button type="button" data-sin-atras data-ofrecer="stock">🧩 Ver el módulo</button></div></div>';
       return;
     }
+    if (window.CFX_TARDE) await CFX_TARDE.traer('pagos').catch(() => { /* sale sin la etiqueta */ });  // G227: CFX_TIPO
     ST = s;
     const bajos = porPedir();
     let fxRp = null;
@@ -2473,7 +2475,7 @@
       if (k === 'sop') window.open(App.wa(sop, 'Hola 👋 Soy ' + yo.nombre + ' de ' + P.taller.nombre + ' (BiciTaller).'), '_blank', 'noopener');
       else if (k === 'salir') App.salir();
       else if (k === 'verif') CFX_VERIFICAR.abrir({ rpc });
-      else if (k === 'respaldo') { try { CFX_RESPALDO.excel('respaldo-' + P.taller.nombre, await rpc('mi_respaldo')); toast('💾 Respaldo descargado'); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
+      else if (k === 'respaldo') { try { await CFX_RESPALDO.excel('respaldo-' + P.taller.nombre, await rpc('mi_respaldo')); toast('💾 Respaldo descargado'); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
       else if (k === 'limpiar') { if (!await confirmar('¿Borrar todos los comprobantes ya revisados? No se puede deshacer.')) return; try { const n = await rpc('taller_limpiar_comprobantes'); toast('🧹 ' + n + ' borrados'); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
     };
   }
