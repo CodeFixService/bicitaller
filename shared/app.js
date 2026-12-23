@@ -116,12 +116,16 @@
   }
 
   // Diálogo simple: contenido HTML; devuelve el <dialog> (se borra al cerrar).
+  const abiertas = [];
   function modal(html, onReady) {
     const d = document.createElement('dialog');
     d.innerHTML = '<div class="card">' + html + '</div>';
     document.body.appendChild(d);
     d.addEventListener('close', () => setTimeout(() => d.remove(), 50));
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    // G226: mientras lo de esta ventana se está guardando, otro toque no lo guarda de nuevo (doble toque = 2 reservas, 2 promociones…).
+    d.addEventListener('click', (e) => { if (+d.dataset.guardando && e.target.closest('button') && !e.target.closest('[data-cerrar]')) { e.stopPropagation(); e.preventDefault(); } }, true);
+    abiertas.push(d); d.addEventListener('close', () => { const i = abiertas.indexOf(d); if (i >= 0) abiertas.splice(i, 1); });
     d.querySelectorAll('[data-cerrar]').forEach((b) => { b.onclick = () => d.close(); });
     d.showModal();
     if (onReady) onReady(d);
@@ -176,12 +180,12 @@
   //   Las lecturas clave guardan la última respuesta y sin red la muestran ("📴 datos de hace X"). Lo 🔴 (pagos, fotos, chat…) va directo.
   const ESCRIBE = new Set(('cliente_bici_guardar link_guardar mi_perfil_guardar taller_caja_anular taller_caja_cobrar taller_calificar taller_checklist taller_domicilio_config ' +
     'taller_garantia_borrar taller_garantia_guardar taller_garantia_resolver taller_guardar taller_ingreso_guardar taller_pasaporte_borrar taller_pasaporte_guardar ' +
-    'taller_plan_borrar taller_plan_guardar taller_plan_orden taller_presupuesto taller_proveedor_borrar taller_proveedor_guardar taller_puntos_cfg ' +
+    'taller_plan_borrar taller_plan_guardar taller_presupuesto taller_proveedor_borrar taller_proveedor_guardar taller_puntos_cfg ' +
     'taller_recordatorio_borrar taller_recordatorio_guardar taller_recordatorio_hecho taller_repuesto_borrar taller_repuesto_guardar taller_revisar ' +
     'taller_socio_borrar taller_socio_guardar taller_usada_borrar taller_usada_guardar taller_fila_guardar taller_fila_borrar ' +
     'taller_caja_vender taller_venta_guardar taller_devuelto taller_en_camino taller_ingreso_nueva taller_orden_nueva taller_plan_usar taller_puntos_canjear taller_reserva_manual ' +
     'taller_ruta_orden taller_stock_sumar').split(' '));
-  const LEE = new Set(('taller_panel taller_reservas taller_clientes taller_caja taller_stock taller_trabajo taller_estado taller_cliente_bicis taller_planes taller_garantias ' +
+  const LEE = new Set(('taller_panel taller_reservas taller_clientes taller_caja taller_stock taller_plan_orden taller_cliente_bicis taller_planes taller_garantias ' +
     'taller_recordatorios taller_proveedores taller_usadas taller_pasaportes cliente_inicio cliente_bicis cliente_puntos').split(' '));
   const ETIQUETA = { taller_caja_vender: 'Venta en caja', taller_venta_guardar: 'Venta en caja', taller_caja_cobrar: 'Cobro en caja', taller_caja_anular: 'Anular en caja', taller_orden_nueva: 'Orden nueva',
     taller_ingreso_nueva: 'Ingreso nuevo', taller_reserva_manual: 'Reserva', taller_stock_sumar: 'Stock', taller_fila_guardar: 'Catálogo / agenda', taller_fila_borrar: 'Borrar (catálogo / agenda)' };
@@ -210,18 +214,37 @@
   async function rpc(name, args) {
     const C = COLA();
     if (C && ESCRIBE.has(name)) {
-      const r = await C.poner(name, args || {}, { etiqueta: ETIQUETA[name] || name.replace(/^taller_/, '').replace(/_/g, ' ') });
+      const d = abiertas[abiertas.length - 1];
+      let r;
+      if (d) d.dataset.guardando = (+d.dataset.guardando || 0) + 1;
+      try { r = await C.poner(name, args || {}, { etiqueta: ETIQUETA[name] || name.replace(/^taller_/, '').replace(/_/g, ' ') }); }
+      finally { if (d) d.dataset.guardando = d.dataset.guardando - 1; }
       if (r.estado === 'hecho') return r.resultado;
+      // G226: ya quedó anotado: se cierra su ventana (abierta, se volvía a tocar Guardar y al volver la señal se subía 2 veces).
+      if (r.estado === 'pendiente' && d && d.open) { d.close(); toast('Guardado sin internet ⏳ Se subirá solo.'); }
       if (r.estado === 'pendiente') throw colaError('Guardado sin internet ⏳ Se subirá solo.');
       await C.descartar(r.op_id, true);  // con red y rechazado: igual que antes (el error de siempre, no queda en la bandeja)
       throw new Error(friendly(r.error || { message: r.motivo }));
     }
     if (C && LEE.has(name)) return leerGuardado(name + ':' + JSON.stringify(args || {}), () => sb.rpc(name, args || {}));
+    if (navigator.onLine === false) throw new Error(SIN_RED);  // G226: sin esperar a que se renueve la sesión
     const { data, error } = await sb.rpc(name, args || {});
     if (error) throw new Error(friendly(error));
     return data;
   }
+  const SIN_RED = 'Sin conexión. Revisa tu internet.';
+  // G226: links públicos sin señal: avisa y lo intenta solo cada 5 s hasta que carga (antes quedaba el error hasta recargar a mano).
+  async function insistir(fn, el) {
+    for (;;) {
+      try { return await fn(); } catch (e) {
+        if (e.message !== SIN_RED) throw e;
+        if (el) el.textContent = '📴 No pudimos cargar esta página. Revisa tu conexión: lo intentamos de nuevo en unos segundos.';
+        await new Promise((ok) => setTimeout(ok, 5000));
+      }
+    }
+  }
   async function q(p) {
+    if (navigator.onLine === false) throw new Error(SIN_RED);
     const { data, error } = await p;
     if (error) throw new Error(friendly(error));
     return data;
@@ -243,9 +266,19 @@
   /* ---------- Sesión ---------- */
   let cuenta = null;
   try { cuenta = JSON.parse(localStorage.getItem('bt:cuenta')); } catch (e) { cuenta = null; }
+  // G226: con la sesión de más de 1 hora y sin internet, supabase insiste ~30 s en renovarla antes de contestar (la app quedaba en blanco)
+  // y después dice "sin sesión" (mandaba a entrar de nuevo). Si la sesión sigue guardada y es de esta cuenta, se abre con la copia; una anulada de verdad se borra sola.
+  async function sesion(copia) {
+    const guardada = () => { try { const s = JSON.parse(localStorage.getItem('bt-auth')); return s && s.user && copia && s.user.id === copia.id ? s : null; } catch (e) { return null; } };
+    const pedida = sb.auth.getSession(), plazo = navigator.onLine === false ? 0 : 4000;
+    const r = guardada() ? await Promise.race([pedida, new Promise((ok) => setTimeout(ok, plazo))]) : await pedida;
+    if (r && r.data.session) return {};
+    return (!r || r.error) && guardada() ? { sinRed: true } : null;
+  }
   async function refrescar() {
-    const { data } = await sb.auth.getSession();
-    if (!data.session) { cuenta = null; localStorage.removeItem('bt:cuenta'); return null; }
+    const s = await sesion(cuenta);
+    if (!s) { cuenta = null; localStorage.removeItem('bt:cuenta'); return null; }
+    if (s.sinRed) return cuenta;
     try {
       cuenta = await rpc('mi_cuenta');
       if (cuenta) localStorage.setItem('bt:cuenta', JSON.stringify(cuenta));
@@ -341,7 +374,7 @@
   async function salir() {
     try { const s = await subActual(); if (s) await sb.rpc('push_quitar', { p_endpoint: s.endpoint }); } catch (e) { /* sin red */ }
     try { await sb.auth.signOut(); } catch (e) { /* sin red */ }
-    cuenta = null; localStorage.removeItem('bt:cuenta');
+    cuenta = null; localStorage.removeItem('bt:cuenta'); localStorage.removeItem('bt-auth');  // G226: sin internet la sesión quedaba guardada y al volver entraba sola
     location.replace(ROOT + 'index.html');
   }
   // Cuentas de taller y de equipo: las crea el servidor (nadie se registra solo).
@@ -566,7 +599,7 @@
     async function leer() {
       if (min) { nuevos++; bdg.textContent = nuevos; bdg.classList.remove('hidden'); return; }
       let m = [];
-      try { m = await rpc('chat_leer', { p_taller: taller, p_cliente: cliente }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); box.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+      try { m = await rpc('chat_leer', { p_taller: taller, p_cliente: cliente }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); if (!box.querySelector('.burb')) box.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }  // G226: si se corta al refrescar, la conversación sigue a la vista
       box.innerHTML = m.length ? m.map((x) => '<div class="burb' + (x.mio ? ' mia' : '') + '">' + (x.imagen ? '<img src="' + x.imagen + '" alt="Foto" data-img>' : '') +
         (x.texto ? esc(x.texto) : '') + '<div class="hora">' + hace(x.created_at) + '</div></div>').join('') : '<p class="empty">Escribe el primer mensaje 👋</p>';
       box.scrollTop = box.scrollHeight;
@@ -576,7 +609,7 @@
       const t = txt.value.trim(); if (!t && !img) return;
       txt.value = '';
       try { await rpc('chat_enviar', { p_taller: taller, p_cliente: cliente, p_texto: t, p_imagen: img || null }); sb.functions.invoke('servidor').catch(() => {}); leer(); }
-      catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); toast(e.message); txt.value = t; }
+      catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'app'); toast(e.message); if (t) txt.value = txt.value ? t + ' ' + txt.value : t; }  // G226: sin pisar lo que se escribió mientras tanto
     }
     const cerrar = () => { sb.removeChannel(can); w.remove(); chatAbierto = null; if (alCerrar) alCerrar(); };
     chatAbierto = { cerrar };
@@ -599,7 +632,7 @@
 
   /* ---------- Compartir un enlace y su QR (con afiche para imprimir) ---------- */
   async function compartir(url, texto, titulo) {
-    if (navigator.share) { try { await navigator.share({ title: titulo || texto, text: texto, url }); return; } catch (e) { /* cancelado */ } }
+    if (navigator.share) { try { await navigator.share({ title: titulo || texto, text: texto, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; /* G226: cancelar no abre WhatsApp */ } }
     window.open('https://wa.me/?text=' + encodeURIComponent(texto + ': ' + url), '_blank');
   }
   function qrImagen(url, celda) {
@@ -759,7 +792,7 @@
 
   global.App = {
     sb, ROOT, $, esc, plata, numero, iso, fechaDe, sumarDias, hoy, fCorta, fLarga, fHora, hace, rastros, mapas, constancia, DIAS, telNorm, wa, estrellas, nota,
-    toast, modal, confirmar, tema, selectorModo, colorApp, COLORES, pintarLogo, friendly, rpc, q, leerGuardado, cargarPublica, txt, refrescar, requerir, entrar, salir, crearCuenta,
+    toast, modal, confirmar, tema, selectorModo, colorApp, COLORES, pintarLogo, friendly, rpc, q, leerGuardado, cargarPublica, txt, refrescar, requerir, insistir, entrar, salir, crearCuenta,
     clave, mensajeAcceso, comprimirComprobante, comprimirLogo, comprimirFoto, descargar, verImagen, compartir, verQR, afiche, campana, irA, activarPush, ofrecerPush,
     pushSoportado, registrarSW, pedirInstalar, pie, pestanas, destino, revisarVersion, actualizar, mayor, chatBoton, abrirChat, borrarCuenta, horarioTxt,
     get cuenta() { return cuenta; },

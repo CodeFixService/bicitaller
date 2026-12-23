@@ -1595,6 +1595,11 @@ begin
   if p_mecanico is not null and not exists (select 1 from public.perfiles where id = p_mecanico and taller_id = tid and rol in ('taller', 'equipo')) then
     raise exception 'Mecánico no válido';
   end if;
+  -- G226: si el cliente aprobó o rechazó un arreglo mientras el taller tenía la orden abierta, su respuesta no se pisa con el "pendiente" de esa pantalla.
+  select coalesce(jsonb_agg(case when i ->> 'aprob' = 'pend' then i || coalesce((select jsonb_build_object('aprob', v ->> 'aprob') from public.reservas x, jsonb_array_elements(x.items) v
+      where x.id = p_id and x.taller_id = tid and jsonb_typeof(x.items) = 'array' and v ->> 'aprob' in ('si', 'no')
+        and v ->> 'nombre' = i ->> 'nombre' and v ->> 'cant' = i ->> 'cant' and v ->> 'precio' = i ->> 'precio' limit 1), '{}'::jsonb) else i end order by o), '[]')
+    into p_items from jsonb_array_elements(p_items) with ordinality e(i, o);
   tot := public.orden_total(p_items, pd);  -- G59: lo que el cliente rechazó no se cobra · G59i 🔁 menos el % del plan
   update public.reservas set items = p_items, total = tot, diagnostico = left(coalesce(p_diagnostico, ''), 1000),
     notas_internas = left(coalesce(p_notas, ''), 1000), mecanico_id = p_mecanico, proxima_mantencion = p_proxima, updated_at = now()

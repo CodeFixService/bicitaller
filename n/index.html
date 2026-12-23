@@ -78,7 +78,7 @@
   const pub = await App.cargarPublica();
   App.colorApp();
   let info;
-  try { info = await App.rpc('registro_info', { p_ref: ref || null }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'n'); $('cargando').textContent = '⚠️ ' + e.message; return; }
+  try { info = await App.insistir(() => App.rpc('registro_info', { p_ref: ref || null }), $('cargando')); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'n'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   if (pub.textos.app_nombre) { $('nombreApp').textContent = pub.textos.app_nombre; document.title = 'Únete a ' + pub.textos.app_nombre; }
   $('terminos').textContent = App.txt('terminos') || 'Acepto los términos de uso';
   const plan = (pub.planes || {}).taller_free;
@@ -98,7 +98,7 @@
     $('sesion').innerHTML = '<p class="muted" style="margin-top:0">Tienes la sesión de <b>' + esc(yo.nombre || yo.email) + '</b> abierta. Para crear otra cuenta, cierra sesión primero.</p>' +
       '<div class="btns"><a class="btn" href="../' + App.destino(yo) + '">Ir a mi app</a><button class="ghost" id="bSalir" type="button">Cerrar sesión</button></div>';
     $('sesion').classList.remove('hidden');
-    $('bSalir').onclick = async () => { try { await App.sb.auth.signOut(); } catch (e) { /* sin red */ } localStorage.removeItem('bt:cuenta'); location.reload(); };
+    $('bSalir').onclick = async () => { try { await App.sb.auth.signOut(); } catch (e) { /* sin red */ } localStorage.removeItem('bt:cuenta'); localStorage.removeItem('bt-auth'); location.reload(); };
   }
 
   const ver = (form) => { $('elige').classList.toggle('hidden', form); $('form').classList.toggle('hidden', !form); if (form) $('fTaller').focus(); };

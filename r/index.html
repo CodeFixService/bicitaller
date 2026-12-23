@@ -96,12 +96,14 @@
   };
   const PASOS = [['confirmada', '✅ Confirmada'], ['recibida', '🚲 Recibida en el taller'], ['en_reparacion', '🔧 En reparación'], ['lista', '✅ Lista para retirar'], ['completada', '🎉 Entregada']];
   const ORDEN = { confirmada: 0, recibida: 1, en_reparacion: 2, esperando_repuesto: 2, lista: 3, completada: 4 };
-  let r = null, reloj = null, sondeo = null, imagen = null, fotosN = -1; const FOTOS = {};
+  let r = null, reloj = null, sondeo = null, sondeoMp = null, cero = 0, firma = '', imagen = null, fotosN = -1; const FOTOS = {};
 
   let resp = {};  // G59 respuestas del presupuesto (posición del ítem → si/no)
   async function cargar() {
     // G98 ⚡ reserva_mp_revisar = reserva_ver + (si abrió Mercado Pago y espera el abono) pregunta a Mercado Pago.
-    try { r = await App.rpc('reserva_mp_revisar', { p_token: token }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); $('cargando').textContent = '⚠️ ' + e.message; return; }
+    // G226: sin señal al abrir, avisa y reintenta sola; si la reserva ya se ve, queda como estaba y se actualiza en el próximo repaso.
+    const pedir = () => App.rpc('reserva_mp_revisar', { p_token: token });
+    try { r = await (r ? pedir() : App.insistir(pedir, $('cargando'))); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); $('cargando').textContent = '⚠️ ' + e.message; return; }
     if (!r) { $('cargando').textContent = 'No encontramos esta reserva.'; return; }
     pintar();
   }
@@ -121,7 +123,7 @@
     $('bWsp').classList.toggle('hidden', !t.telefono);
     if (t.telefono) $('bWsp').href = App.wa(t.telefono, 'Hola 👋 Soy ' + r.nombre + ', tengo reserva el ' + App.fLarga(r.fecha) + ' a las ' + r.hora + '.');
     $('bOtra').href = '../t/?s=' + encodeURIComponent(t.slug);
-    clearInterval(reloj); clearInterval(sondeo);
+    clearInterval(reloj); clearInterval(sondeo); clearInterval(sondeoMp);
     const b = $('bloque');
     const pol = App.txt('reserva_politica', { devolucion: r.minutos_devolucion, horas: r.horas_cancelacion });
 
@@ -142,7 +144,7 @@
       const tic = () => {
         const s = Math.max(0, Math.round((fin - Date.now()) / 1000));
         const el = $('cr'); if (el) el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-        if (!s) { clearInterval(reloj); cargar(); }
+        if (!s && Date.now() - cero > 10000) { cero = Date.now(); cargar(); }  // G226: en 0 se consulta cada 10 s (antes, sin parar si la hora del celular va adelantada)
       };
       tic(); reloj = setInterval(tic, 1000);
       document.querySelectorAll('[data-mp]').forEach((bt) => { bt.onclick = async () => {
@@ -154,7 +156,7 @@
         } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'r'); $('cErr').textContent = err.message; bt.disabled = false; }
       }; });
       // Volvió de Mercado Pago: revisa cada 8 s hasta que se confirme (el servidor también revisa cada 1 min).
-      if (r.mp && new URLSearchParams(location.search).get('mp')) sondeo = setInterval(async () => {
+      if (r.mp && new URLSearchParams(location.search).get('mp')) sondeoMp = setInterval(async () => {
         try { const n = await App.rpc('reserva_mp_revisar', { p_token: token }); if (n && n.estado !== r.estado) { r = n; pintar(); } } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); /* sin red */ }
       }, 8000);
       $('fComp').onchange = async (ev) => {
@@ -234,6 +236,7 @@
     }
     // G59 🧩 ✅ Presupuesto por link: el cliente responde cada ítem pendiente.
     const pend = (r.items || []).map((it, i) => [it, i]).filter(([it]) => it.aprob === 'pend');
+    const f1 = JSON.stringify((r.items || []).map((it) => [it.nombre, it.cant, it.precio])); if (f1 !== firma) { firma = f1; resp = {}; }  // G226: si el taller cambió los ítems, lo elegido no se pasa a otro arreglo
     const verPres = !!(r.presupuesto && r.presupuesto.estado === 'enviado' && pend.length);
     $('cPres').classList.toggle('hidden', !verPres);
     if (verPres) {
@@ -294,8 +297,9 @@
       $('est').onclick = (ev) => { const x = ev.target.closest('[data-n]'); if (!x) return; n = +x.dataset.n; $('est').querySelectorAll('button').forEach((y) => y.classList.toggle('on', +y.dataset.n <= n)); };
       $('bCal').onclick = async () => {
         if (!n) { App.toast('Elige las estrellas'); return; }
+        $('bCal').disabled = true;
         try { const x = await App.rpc('reserva_calificar', { p_token: token, p_estrellas: n, p_comentario: $('calTxt').value }); if (!x.ok) throw new Error(x.error); App.toast('¡Gracias! ⭐'); cargar(); pedirGoogle(x.google); }
-        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'r'); App.toast(err.message); }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'r'); App.toast(err.message); if ($('bCal')) $('bCal').disabled = false; }
       };
     }
 
@@ -349,19 +353,24 @@
       const b = e.target.closest('[data-f]'); if (!b) return;
       dia = b.dataset.f; hora = null; d.querySelector('#rOk').disabled = true;
       rd.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-      const hs = await App.rpc('horas_libres', { p_taller: r.taller.id, p_fecha: dia, p_min: durMin, p_excluir: null });
+      // G226: mientras llegan (o si no llegan) no quedan a la vista las horas del día anterior.
+      const f = dia; rh.innerHTML = '<span class="muted">Buscando horas…</span>'; d.querySelector('#rErr').textContent = '';
+      let hs; try { hs = await App.rpc('horas_libres', { p_taller: r.taller.id, p_fecha: f, p_min: durMin, p_excluir: null }); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'r'); if (f === dia) { rh.innerHTML = ''; d.querySelector('#rErr').textContent = err.message; } return; }
+      if (f !== dia) return;
       rh.innerHTML = hs.map((h) => '<button type="button" data-h="' + h + '">' + h + '</button>').join('') || '<span class="muted">Sin horas.</span>';
     };
     rh.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b) return; hora = b.dataset.h; rh.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); d.querySelector('#rOk').disabled = false; };
     d.querySelector('#rOk').onclick = async () => {
+      d.querySelector('#rOk').disabled = true;
       try {
         const x = await App.rpc('reserva_reagendar', { p_token: token, p_fecha: dia, p_hora: hora });
         if (!x.ok) throw new Error(x.error);
         d.close(); App.toast('🔁 Reserva reagendada'); App.sb.functions.invoke('servidor').catch(() => {}); cargar();
-      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); d.querySelector('#rErr').textContent = e.message; }
+      } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'r'); d.querySelector('#rErr').textContent = e.message; d.querySelector('#rOk').disabled = false; }
     };
   }
 
+  addEventListener('pageshow', (e) => { if (e.persisted) { document.querySelectorAll('[data-mp]').forEach((b) => { b.disabled = false; }); cargar(); } });  // G226: volver atrás desde el pago dejaba el botón apagado
   cargar();
   App.pie();
 })();
