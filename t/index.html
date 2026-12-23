@@ -41,7 +41,7 @@
 <main>
   <p class="empty" id="cargando">Cargando…</p>
 
-  <div class="hidden" id="todo">
+  <div class="hidden cfx-llegan" id="todo">
     <div class="card">
       <div class="hero"><div class="logo" id="logo"></div>
         <div class="grow"><h1 id="nombre"></h1><div id="nota"></div><div class="sub" id="dir"></div></div></div>
@@ -74,17 +74,17 @@
     </div>
 
     <div id="promos"></div>
-    <div id="tienda"></div>
-    <div id="usadas"></div>
-    <div id="encargos"></div>
-    <div id="tallas" style="margin-top:16px"></div>
-    <div id="arriendos" style="margin-top:16px"></div>
-    <div id="ofertasCli" style="margin-top:16px"></div>
-    <div id="planes"></div>
+    <div id="tienda" class="cfx-tras"></div>
+    <div id="usadas" class="cfx-tras"></div>
+    <div id="encargos" class="cfx-tras"></div>
+    <div id="tallas" class="cfx-tras" style="margin-top:16px"></div>
+    <div id="arriendos" class="cfx-tras" style="margin-top:16px"></div>
+    <div id="ofertasCli" class="cfx-tras" style="margin-top:16px"></div>
+    <div id="planes" class="cfx-tras"></div>
 
-    <div class="card hidden" id="cerrado"><p style="margin:0" id="cerradoTxt"></p></div>
+    <div class="card hidden cfx-tras" id="cerrado"><p style="margin:0" id="cerradoTxt"></p></div>
 
-    <div id="form">
+    <div id="form" class="cfx-tras">
       <div class="card">
         <h2><span class="paso">1</span> ¿Qué necesita tu bici?</h2>
         <div id="servs"></div>
@@ -168,16 +168,18 @@
   $('nomCuenta').textContent = t.nombre;
   $('terminos').textContent = App.txt('terminos') || 'Acepto los términos de uso';
   $('cargando').classList.add('hidden'); $('todo').classList.remove('hidden');
+  // G227 🚀 Desde la tienda hacia abajo (.cfx-tras) se muestra todo junto cuando responden los módulos: el formulario no salta bajo el dedo.
+  const esperan = [], trae = (hay, f) => { esperan.push(new Promise((ok) => { const g = () => Promise.resolve().then(f).catch(() => {}).then(ok); if (hay) g(); else addEventListener('load', g, { once: true }); })); };
   // G59i 🔁 Planes de mantención (solo si tiene el módulo y planes a la venta): "Lo quiero" por WhatsApp.
-  App.rpc('planes_publicos', { p_taller: t.id }).then((l) => {
+  esperan.push(App.rpc('planes_publicos', { p_taller: t.id }).then((l) => {
     if (!l || !l.length) return;
     $('planes').innerHTML = '<div class="card"><h2>🔁 Planes de mantención</h2><p class="sub" style="margin-top:0">Pagas al mes y tu bici siempre a punto.</p><ul class="list">' +
       l.map((p) => '<li style="display:flex;align-items:center;gap:12px"><span style="font-size:28px;flex:none">🔁</span><div class="grow" style="min-width:0"><b>' + esc(p.nombre) + '</b><div><b style="white-space:nowrap">' + plata(p.precio) + '</b> al mes</div>' +
         '<div class="sub">' + p.visitas + (p.visitas === 1 ? ' visita' : ' visitas') + ' al mes' + (p.descuento ? ' · ' + p.descuento + '% de descuento' : '') + '</div>' + (p.incluye ? '<div class="sub">' + esc(p.incluye) + '</div>' : '') + '</div>' +
         (t.telefono ? '<a class="btn small alt" target="_blank" rel="noopener" style="flex:none" href="' + App.wa(t.telefono, 'Hola ' + t.nombre + ' 👋 Quiero el plan de mantención ' + p.nombre + ' (' + plata(p.precio) + '/mes) 🔁') + '">📲 Lo quiero</a>' : '') + '</li>').join('') + '</ul></div>';
-  }).catch(() => {});
+  }).catch(() => {}));
   // G91 🛒 Tienda del taller (módulo 📦): accesorios, repuestos y bicis nuevas → carrito → 📲 pedido por WhatsApp.
-  App.rpc('tienda_publica', { p_slug: slug }).then((l) => {
+  esperan.push(App.rpc('tienda_publica', { p_slug: slug }).then((l) => {
     if (!l || !l.length) return;
     const carro = {}, TIPO = { accesorio: '🎒', repuesto: '🔩', bici: '🚲' };
     const pintar = () => {
@@ -200,23 +202,23 @@
       if (q) { carro[q.dataset.tq] = (carro[q.dataset.tq] || 0) - 1; if (carro[q.dataset.tq] <= 0) delete carro[q.dataset.tq]; pintar(); }
     };
     if (location.hash === '#tienda') setTimeout(() => $('tienda').scrollIntoView({ behavior: 'smooth' }), 300);
-  }).catch(() => {});
+  }).catch(() => {}));
   // G209 c 📦 Encargos (núcleo CFX_ENCARGOS · módulo 'encargos'): "¿No encuentras lo que buscas? Encárgalo" + tus encargos. Sin el módulo no sale nada.
   const encargos = () => window.CFX_ENCARGOS && CFX_ENCARGOS.publico($('encargos'), { rpc: (f, x) => App.rpc(f, x), llave: slug });
-  if (window.CFX_ENCARGOS) encargos(); else addEventListener('load', encargos);
+  trae(window.CFX_ENCARGOS, encargos);
   // G209 d 📏 Guía de tallas (núcleo CFX_TALLAS · módulo 'tallas'): altura + entrepierna → talla del cuadro. Sin el módulo no sale nada.
   const tallas = () => window.CFX_TALLAS && CFX_TALLAS.publico($('tallas'), { rpc: (f, x) => App.rpc(f, x), llave: slug, guia: 'bici' });
-  if (window.CFX_TALLAS) tallas(); else addEventListener('load', tallas);
+  trae(window.CFX_TALLAS, tallas);
   // G209 e 📅 Arriendos de bicis (núcleo CFX_ARRIENDOS · módulo 'arriendos'): disponibilidad, precio, contrato firmado con el dedo. Sin el módulo no sale nada.
   const arriendos = () => window.CFX_ARRIENDOS && CFX_ARRIENDOS.publico($('arriendos'), { rpc: (f, x) => App.rpc(f, x), llave: slug });
-  if (window.CFX_ARRIENDOS) arriendos(); else addEventListener('load', arriendos);
+  trae(window.CFX_ARRIENDOS, arriendos);
   // G209 f 💬 Ofertas con plazo (núcleo CFX_OFERTAS · módulo 'ofertas'): el cliente ofrece un precio (por una usada o lo que escriba). Sin el módulo no sale nada.
   let usadasPub = [];
   const ofertas = () => window.CFX_OFERTAS && CFX_OFERTAS.publico($('ofertasCli'), { rpc: (f, x) => App.rpc(f, x), llave: slug,
     productos: () => usadasPub.filter((b) => b.estado !== 'vendida').map((b) => ({ ref: 'usada:' + String(b.token).slice(0, 12), que: b.titulo, precio: +b.precio || null })) });
-  if (window.CFX_OFERTAS) ofertas(); else addEventListener('load', ofertas);
+  trae(window.CFX_OFERTAS, ofertas);
   // G59e 🏷️ Bicis usadas certificadas del taller (solo si tiene el módulo y hay publicadas).
-  App.rpc('usadas_publicas', { p_slug: slug }).then((l) => {
+  esperan.push(App.rpc('usadas_publicas', { p_slug: slug }).then((l) => {
     usadasPub = l || [];  // G209 f
     if (!l || !l.length) return;
     $('usadas').innerHTML = '<div class="card"><h2>🏷️ Bicis usadas certificadas</h2><p class="sub" style="margin-top:0">Revisadas en 50 puntos por el taller, con garantía.</p><ul class="list">' +
@@ -224,7 +226,8 @@
         (b.mini ? '<img alt="" src="' + esc(b.mini) + '" style="width:56px;height:56px;object-fit:cover;border-radius:10px;background:#fff;flex:none">' : '<span style="font-size:30px;flex:none">🚲</span>') +
         '<span class="grow"><b>' + esc(b.titulo) + '</b><span class="sub" style="display:block">' + [b.talla && 'Talla ' + esc(b.talla), b.anio, '🔍 ' + b.revisados + '/50', b.garantia ? '🛡️ ' + b.garantia + ' m' : ''].filter(Boolean).join(' · ') + '</span></span>' +
         '<span class="precio">' + plata(b.precio) + '</span></a></li>').join('') + '</ul></div>';
-  }).catch(() => {});
+  }).catch(() => {}));
+  Promise.allSettled(esperan).then(() => $('todo').classList.remove('cfx-llegan'));
 
   if (!t.reservas_online) {
     $('form').classList.add('hidden'); $('cerrado').classList.remove('hidden');
