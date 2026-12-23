@@ -1095,7 +1095,7 @@ begin
   -- Límite del plan del taller (reservas online del mes).
   select count(*) into n from public.reservas
   where taller_id = p_taller and origen <> 'taller' and estado not in ('expirada', 'rechazada')
-    and created_at >= date_trunc('month', now());
+    and created_at >= date_trunc('month', now(), 'America/Santiago');
   if n >= coalesce((public.limite_taller(p_taller, 'reservas_mes'))::int, 30) then
     return jsonb_build_object('ok', false, 'error', 'El taller no tiene más cupos online este mes. Escríbele por WhatsApp.');
   end if;
@@ -1113,6 +1113,7 @@ begin
   if public.hora_premium_cerrada(p_taller, p_fecha, p_hora, me.id) then
     return jsonb_build_object('ok', false, 'error', 'Esa hora es exclusiva para clientes Premium. Elige otra o hazte Premium.');
   end if;
+  c.bloque_min := coalesce(nullif(c.horarios -> (extract(dow from p_fecha)::int)::text ->> 'bloque', '')::int, c.bloque_min);  -- G226 2/6: el bloque de ese día, igual que horas_libres
   mins := (ceil(mins::numeric / c.bloque_min) * c.bloque_min)::int;
   -- Entrega estimada según la cola del taller (si calcula capacidad diaria).
   ent := public.estimar_entrega(p_taller, p_fecha, p_hora::time, null);
@@ -1247,6 +1248,7 @@ create or replace function public.reserva_cancelar(p_token text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v jsonb; r public.reservas; ab text; msg text;
 begin
+  perform 1 from public.reservas where token = p_token for update;  -- G226 2/6: antes de mirar cómo está (dos toques a la vez)
   v := public.reserva_ver(p_token);
   if v is null then return jsonb_build_object('ok', false, 'error', 'Reserva no encontrada'); end if;
   if v ->> 'cancelar' is null then return jsonb_build_object('ok', false, 'error', 'Esta reserva ya no se puede cancelar'); end if;
@@ -1274,6 +1276,7 @@ create or replace function public.reserva_reagendar(p_token text, p_fecha date, 
 language plpgsql security definer set search_path = '' as $$
 declare v jsonb; r public.reservas; c public.talleres; hoy date; mins int; extra int := 0;
 begin
+  perform 1 from public.reservas where token = p_token for update;  -- G226 2/6
   v := public.reserva_ver(p_token);
   if v is null then return jsonb_build_object('ok', false, 'error', 'Reserva no encontrada'); end if;
   if not (v ->> 'reagendar')::boolean then
@@ -1373,7 +1376,7 @@ begin
     'nota', public.nota_taller(tid),
     'uso', jsonb_build_object(
       'reservas_mes', (select count(*) from public.reservas where taller_id = tid and origen <> 'taller'
-                        and estado not in ('expirada', 'rechazada') and created_at >= date_trunc('month', now())),
+                        and estado not in ('expirada', 'rechazada') and created_at >= date_trunc('month', now(), 'America/Santiago')),
       'servicios', (select count(*) from public.servicios where taller_id = tid),
       'promos', (select count(*) from public.promos where taller_id = tid and activa),
       'equipo', (select count(*) from public.perfiles where taller_id = tid and rol = 'equipo'),
@@ -1562,7 +1565,7 @@ begin
   update public.reservas set estado = p_estado, abono_estado = ab,
     completada_at = case when p_estado = 'completada' then now() else completada_at end,
     proxima_mantencion = case when p_estado = 'completada' and proxima_mantencion is null
-                              then (current_date + make_interval(months => c.meses_mantencion))::date else proxima_mantencion end,
+                              then ((now() at time zone 'America/Santiago')::date + make_interval(months => c.meses_mantencion))::date else proxima_mantencion end,
     lista_at = case when p_estado = 'lista' and r.estado <> 'lista' then now() else lista_at end,
     lista_recordada = case when p_estado = 'lista' and r.estado <> 'lista' then false else lista_recordada end,
     historial = public.historial_mas(historial, p_estado), updated_at = now()
@@ -1570,7 +1573,7 @@ begin
   if p_estado = 'completada' then perform public.taller_stock_descontar(r.id); end if;  -- G59d 📦 (si tiene el módulo)
   -- G196 #11 ⏰ el recordatorio propio del cliente vuelve a contar desde esta entrega.
   if p_estado = 'completada' and r.tel_norm <> '' then
-    update public.recordatorios_cliente set desde = current_date, hechos = 0, updated_at = now() where taller_id = r.taller_id and tel_norm = r.tel_norm;
+    update public.recordatorios_cliente set desde = (now() at time zone 'America/Santiago')::date, hechos = 0, updated_at = now() where taller_id = r.taller_id and tel_norm = r.tel_norm;
   end if;
   perform public.avisar(r.cliente_id,
     case p_estado when 'recibida' then '🚲 Recibimos tu bici' when 'en_reparacion' then '🔧 Tu bici está en reparación'
@@ -1623,6 +1626,7 @@ begin
   if not coalesce(p_sobrecupo, false) and not exists (select 1 from public.horas_libres(tid, p_fecha, mins) h where h = p_hora) then
     raise exception 'Esa hora no está libre (marca "sobrecupo" para agendar igual)';
   end if;
+  c.bloque_min := coalesce(nullif(c.horarios -> (extract(dow from p_fecha)::int)::text ->> 'bloque', '')::int, c.bloque_min);  -- G226 2/6: el bloque de ese día, igual que horas_libres
   mins := (ceil(mins::numeric / c.bloque_min) * c.bloque_min)::int;
   insert into public.reservas (taller_id, servicio_id, servicio_nombre, precio, fecha, hora, hora_fin, nombre, telefono, tel_norm,
     bici, nota, origen, estado, abono_monto, abono_estado, historial, items, total, entrega_estimada)
@@ -1705,13 +1709,13 @@ begin
   -- Gratis: un adelanto del mes (para que vean lo que tendrían con Premium).
   if not coalesce((public.limite_taller(tid, 'estadisticas'))::boolean, false) then
     return jsonb_build_object('bloqueado', true,
-      'mes_reservas', (select count(*) from public.reservas where taller_id = tid and created_at >= date_trunc('month', now()) and estado not in ('expirada', 'rechazada')),
-      'mes_ingresos', (select coalesce(sum(total), 0) from public.reservas where taller_id = tid and estado = 'completada' and completada_at >= date_trunc('month', now())));
+      'mes_reservas', (select count(*) from public.reservas where taller_id = tid and created_at >= date_trunc('month', now(), 'America/Santiago') and estado not in ('expirada', 'rechazada')),
+      'mes_ingresos', (select coalesce(sum(total), 0) from public.reservas where taller_id = tid and estado = 'completada' and completada_at >= date_trunc('month', now(), 'America/Santiago')));
   end if;
   return jsonb_build_object(
     -- v1.9: datos para los gráficos.
     'semana', (select coalesce(jsonb_agg(jsonb_build_object('dia', d, 'n', (select count(*) from public.reservas r where r.taller_id = tid
-                 and extract(dow from r.fecha) = d and r.fecha > current_date - 90 and r.estado not in ('expirada', 'rechazada', 'cancelada')))
+                 and extract(dow from r.fecha) = d and r.fecha > (now() at time zone 'America/Santiago')::date - 90 and r.estado not in ('expirada', 'rechazada', 'cancelada')))
                  order by d), '[]') from generate_series(0, 6) d),
     'origen', (select jsonb_build_object('online', count(*) filter (where origen = 'online'), 'cuenta', count(*) filter (where origen = 'cliente'),
                  'taller', count(*) filter (where origen = 'taller'))
@@ -1722,7 +1726,7 @@ begin
            and z.estado = 'completada' and z.fecha < date_trunc('month', r.fecha))) as nuevos,
          count(distinct r.tel_norm) filter (where exists (select 1 from public.reservas z where z.taller_id = tid and z.tel_norm = r.tel_norm
            and z.estado = 'completada' and z.fecha < date_trunc('month', r.fecha))) as vuelven
-       from public.reservas r where r.taller_id = tid and r.estado = 'completada' and r.tel_norm <> '' and r.fecha > current_date - 180
+       from public.reservas r where r.taller_id = tid and r.estado = 'completada' and r.tel_norm <> '' and r.fecha > (now() at time zone 'America/Santiago')::date - 180
        group by 1) x),
     'proximos', (select coalesce(jsonb_agg(jsonb_build_object('fecha', d::date, 'n', (select count(*) from public.reservas r where r.taller_id = tid
                    and r.fecha = d::date and public.ocupa_hora(r))) order by d), '[]')
@@ -1738,7 +1742,7 @@ begin
     'servicios', (select coalesce(jsonb_agg(x order by x.n desc), '[]') from (
        select servicio_nombre as nombre, count(*) as n from public.reservas where taller_id = tid and estado = 'completada'
          and completada_at > now() - interval '90 days' group by 1 order by 2 desc limit 8) x),
-    'faltas', (select count(*) from public.reservas where taller_id = tid and estado = 'no_asistio' and fecha > current_date - 90),
+    'faltas', (select count(*) from public.reservas where taller_id = tid and estado = 'no_asistio' and fecha > (now() at time zone 'America/Santiago')::date - 90),
     'abonos_perdidos', (select coalesce(sum(abono_monto), 0) from public.reservas where taller_id = tid and abono_estado = 'perdido'
                         and updated_at > now() - interval '90 days'),
     'canceladas', (select count(*) from public.reservas where taller_id = tid and estado = 'cancelada' and updated_at > now() - interval '90 days'),
@@ -1762,7 +1766,7 @@ begin
          select i from public.reservas r, jsonb_array_elements(r.items) i where r.taller_id = tid and r.estado = 'completada' and r.completada_at > now() - interval '90 days'
            and coalesce(i ->> 'aprob', '') <> 'no' and jsonb_typeof(r.items) = 'array'
          union all
-         select i from public.caja k, jsonb_array_elements(k.items) i where k.taller_id = tid and k.reserva_id is null and k.fecha > current_date - 90) z
+         select i from public.caja k, jsonb_array_elements(k.items) i where k.taller_id = tid and k.reserva_id is null and k.fecha > (now() at time zone 'America/Santiago')::date - 90) z
        where trim(coalesce(i ->> 'nombre', '')) <> '' group by lower(trim(i ->> 'nombre')) order by 2 desc limit 8) x));
 end $$;
 
@@ -1798,7 +1802,7 @@ begin
   -- G196 #11: el cliente con recordatorio PROPIO (⏰ cada N meses, M veces) sale por su regla, no por la general.
   return jsonb_build_object('lista', (select coalesce(jsonb_agg(x order by x.proxima), '[]') from (
     (select distinct on (r.tel_norm) r.nombre, r.telefono, r.bici, r.proxima_mantencion as proxima, r.fecha as ultima, null::text as nota, false as regla
-    from public.reservas r where r.taller_id = tid and r.estado = 'completada' and r.proxima_mantencion <= current_date + 15
+    from public.reservas r where r.taller_id = tid and r.estado = 'completada' and r.proxima_mantencion <= (now() at time zone 'America/Santiago')::date + 15
       and not exists (select 1 from public.reservas z where z.taller_id = tid and z.tel_norm = r.tel_norm and z.fecha > r.fecha
                       and z.estado not in ('expirada', 'rechazada', 'cancelada'))
       and not exists (select 1 from public.recordatorios_cliente k where k.taller_id = tid and k.tel_norm = r.tel_norm)
@@ -1806,7 +1810,7 @@ begin
     union all
     select k.nombre, k.telefono, (select z.bici from public.reservas z where z.taller_id = tid and z.tel_norm = k.tel_norm order by z.created_at desc limit 1),
       public.recordatorio_proxima(k), k.desde, k.nota, true
-    from public.recordatorios_cliente k where k.taller_id = tid and public.recordatorio_proxima(k) <= current_date + 15) x),
+    from public.recordatorios_cliente k where k.taller_id = tid and public.recordatorio_proxima(k) <= (now() at time zone 'America/Santiago')::date + 15) x),
     'programados', (select coalesce(jsonb_agg(jsonb_build_object('nombre', k.nombre, 'telefono', k.telefono, 'desde', k.desde, 'cada', k.cada_meses, 'veces', k.veces,
       'hechos', k.hechos, 'nota', k.nota, 'proxima', public.recordatorio_proxima(k)) order by public.recordatorio_proxima(k) nulls last, k.nombre), '[]')
       from public.recordatorios_cliente k where k.taller_id = tid));
@@ -1907,10 +1911,10 @@ begin
     'clientes', (select count(*) from public.perfiles where rol = 'cliente'),
     'clientes_premium', (select count(*) from public.perfiles where rol = 'cliente' and premium_hasta > now()),
     'equipo', (select count(*) from public.perfiles where rol = 'equipo'),
-    'reservas_mes', (select count(*) from public.reservas where created_at >= date_trunc('month', now()) and estado not in ('expirada', 'rechazada')),
-    'reservas_hoy', (select count(*) from public.reservas where created_at >= current_date),
+    'reservas_mes', (select count(*) from public.reservas where created_at >= date_trunc('month', now(), 'America/Santiago') and estado not in ('expirada', 'rechazada')),
+    'reservas_hoy', (select count(*) from public.reservas where created_at >= date_trunc('day', now(), 'America/Santiago')),
     'pagos_por_revisar', (select count(*) from public.pagos where estado = 'en_revision'),
-    'ingresos_mes', (select coalesce(sum(monto), 0) from public.pagos where estado = 'aprobado' and resuelto_at >= greatest(date_trunc('month', now()), public.cfx_ingresos_desde())),
+    'ingresos_mes', (select coalesce(sum(monto), 0) from public.pagos where estado = 'aprobado' and resuelto_at >= greatest(date_trunc('month', now(), 'America/Santiago'), public.cfx_ingresos_desde())),
     'por_vencer', (select count(*) from public.talleres where premium_hasta between now() and now() + interval '7 days'),
     'uso', jsonb_build_object('db_bytes', pg_database_size(current_database()), 'db_limite', 500 * 1024 * 1024, 'tablas', tablas,
       'comprobantes', (select count(*) from public.comprobantes), 'comprobantes_bytes', (select coalesce(sum(length(imagen)), 0) from public.comprobantes),
@@ -1934,7 +1938,7 @@ begin
       (select count(*) from public.perfiles p where p.taller_id = t.id and p.rol = 'cliente') as clientes_cuenta,
       (select count(*) from public.perfiles p where p.taller_id = t.id and p.rol = 'equipo') as equipo,
       (select count(distinct r.tel_norm) from public.reservas r where r.taller_id = t.id and r.tel_norm <> '') as clientes,
-      (select count(*) from public.reservas r where r.taller_id = t.id and r.created_at >= date_trunc('month', now())
+      (select count(*) from public.reservas r where r.taller_id = t.id and r.created_at >= date_trunc('month', now(), 'America/Santiago')
          and r.estado not in ('expirada', 'rechazada')) as reservas_mes,
       (select count(*) from public.reservas r where r.taller_id = t.id and r.estado not in ('expirada', 'rechazada')) as reservas_total,
       (select count(*) from public.servicios s where s.taller_id = t.id) as servicios,
@@ -2262,7 +2266,7 @@ begin
 
   -- 3) Mantención (clientes Premium con la función activa).
   for r in select x.id, x.cliente_id, t.nombre, t.slug from public.reservas x join public.talleres t on t.id = x.taller_id
-           where x.estado = 'completada' and not x.mantencion_avisada and x.cliente_id is not null and x.proxima_mantencion <= current_date
+           where x.estado = 'completada' and not x.mantencion_avisada and x.cliente_id is not null and x.proxima_mantencion <= (now() at time zone 'America/Santiago')::date
              and (coalesce((public.limite_cliente(x.cliente_id, 'recordatorios'))::boolean, false)
                   or public.cfx_modulo_de('mantencion', t.owner_id))  -- G59c: o el taller tiene ⏰ Recordatorio de mantención
              and not exists (select 1 from public.recordatorios_cliente k where k.taller_id = x.taller_id and k.tel_norm = x.tel_norm) loop  -- G196: tiene el suyo
@@ -2273,7 +2277,7 @@ begin
   for r in select k.taller_id, k.tel_norm, k.nota, t.nombre, t.slug,
              (select z.cliente_id from public.reservas z where z.taller_id = k.taller_id and z.tel_norm = k.tel_norm and z.cliente_id is not null order by z.created_at desc limit 1) as cli
            from public.recordatorios_cliente k join public.talleres t on t.id = k.taller_id
-           where public.recordatorio_proxima(k) <= current_date
+           where public.recordatorio_proxima(k) <= (now() at time zone 'America/Santiago')::date
              and (coalesce((public.limite_taller(t.id, 'recordatorios'))::boolean, false) or public.cfx_modulo_de('mantencion', t.owner_id)) loop
     continue when r.cli is null;  -- sin cuenta: lo ve el taller en 🔔 Recordatorios (📲 WhatsApp)
     perform public.avisar(r.cli, '🔧 ' || coalesce(nullif(r.nota, ''), 'Le toca mantención a tu bici'), 'Reserva tu hora en ' || r.nombre, '/t/?s=' || r.slug);
@@ -4532,6 +4536,7 @@ begin
   if coalesce(length(p_comprobante), 0) < 200 then raise exception 'Sube la foto del comprobante'; end if;
   if cup is not null and p_producto is not null then perform public.cfx_modulo_precio_neg(p_producto, public.cfx_negocio_cuenta((y ->> 'id')::uuid), cup);  -- G195: cupón de módulos
   elsif cup is not null then perform public.cfx_cupon_ver(cup); end if;
+  perform pg_advisory_xact_lock(hashtextextended('cfx-pago:' || (y ->> 'id'), 0));  -- G226 2/6: dos toques a la vez dejaban 2 pagos
   if exists (select 1 from public.cfx_pagos where cuenta = (y ->> 'id')::uuid and estado = 'pendiente' and medio not in ('mp', 'flow')) then raise exception 'Ya tienes un pago en revisión. Te avisamos apenas se apruebe.'; end if;
   if (select count(*) from public.cfx_pagos where cuenta = (y ->> 'id')::uuid and creado > now() - interval '1 day' and medio not in ('mp', 'flow')) >= 5 then raise exception 'Demasiados intentos hoy. Escribe a soporte.'; end if;
   insert into public.cfx_pagos (cuenta, email, nombre, rol, periodo, monto, medio, nota, comprobante, cupon, meses, producto)
@@ -5809,7 +5814,7 @@ declare c public.cfx_cupones; y jsonb;
 begin
   if auth.uid() is null then raise exception 'Inicia sesión'; end if;
   select * into c from public.cfx_cupones where codigo = upper(trim(coalesce(p_codigo, '')));
-  if c.codigo is null or not c.activo or (c.vence is not null and c.vence < current_date) or (c.usos_max is not null and c.usos >= c.usos_max) then
+  if c.codigo is null or not c.activo or (c.vence is not null and c.vence < (now() at time zone 'America/Santiago')::date) or (c.usos_max is not null and c.usos >= c.usos_max) then
     raise exception 'Cupón no válido o vencido';
   end if;
   if c.primera then
@@ -5977,11 +5982,12 @@ language plpgsql stable security definer set search_path = '' as $$
 declare n int := greatest(1, least(coalesce(p_meses, 6), 24));
 begin
   perform public.admin_check();
-  return (select jsonb_agg(jsonb_build_object('mes', to_char(m, 'YYYY-MM'),
-      'cuentas', (select count(*) from auth.users u where u.created_at >= m and u.created_at < m + interval '1 month'),
-      'pagos', (select count(*) from public.cfx_pagos p where p.estado = 'aprobado' and p.creado >= m and p.creado < m + interval '1 month' and p.creado >= public.cfx_ingresos_desde()),
-      'ingresos', (select coalesce(sum(p.monto), 0) from public.cfx_pagos p where p.estado = 'aprobado' and p.creado >= m and p.creado < m + interval '1 month' and p.creado >= public.cfx_ingresos_desde())) order by m)
-    from generate_series(date_trunc('month', now()) - make_interval(months => n - 1), date_trunc('month', now()), interval '1 month') m);
+  return (select jsonb_agg(jsonb_build_object('mes', to_char(l, 'YYYY-MM'),
+      'cuentas', (select count(*) from auth.users u where u.created_at >= m and u.created_at < f),
+      'pagos', (select count(*) from public.cfx_pagos p where p.estado = 'aprobado' and p.creado >= m and p.creado < f and p.creado >= public.cfx_ingresos_desde()),
+      'ingresos', (select coalesce(sum(p.monto), 0) from public.cfx_pagos p where p.estado = 'aprobado' and p.creado >= m and p.creado < f and p.creado >= public.cfx_ingresos_desde())) order by m)
+    from generate_series(date_trunc('month', now() at time zone 'America/Santiago') - make_interval(months => n - 1), date_trunc('month', now() at time zone 'America/Santiago'), interval '1 month') l,
+      lateral (select l at time zone 'America/Santiago' m, (l + interval '1 month') at time zone 'America/Santiago' f) z);
 end $$;
 revoke all on function public.cfx_series(int) from public, anon;
 grant execute on function public.cfx_series(int) to authenticated;
@@ -8767,6 +8773,7 @@ declare n uuid := public.cfx_negocio_cuenta(auth.uid()); c public.cfx_modulos_cu
 begin
   if n is null or public.cfx_negocio_dueno(n) is distinct from auth.uid() then raise exception 'Solo el dueño del negocio'; end if;
   if not public.cfx_venta_item_ok(coalesce(p_item, '')) then raise exception 'Elige un módulo'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('cfx-cupon:' || upper(trim(coalesce(p_codigo, ''))), 0));  -- G226 2/6: dos toques a la vez lo usaban 2 veces
   c := public.cfx_modulo_cupon(p_codigo, p_item, n);
   if c.tipo = 'pct' then return jsonb_build_object('ok', false, 'tipo', 'pct', 'pct', c.valor, 'codigo', c.codigo); end if;
   perform set_config('cfx.motivo', '🏷️ cupón ' || c.codigo, true);
@@ -9915,7 +9922,7 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.cfx_fid_ok(p_negocio, 'cupones') then return null; end if;
   return (select c.porcentaje from public.cfx_descuentos c
-          where c.owner_id = p_negocio and c.codigo = public.cfx_desc_codigo(p_codigo) and c.activo and (c.hasta is null or c.hasta >= current_date));
+          where c.owner_id = p_negocio and c.codigo = public.cfx_desc_codigo(p_codigo) and c.activo and (c.hasta is null or c.hasta >= (now() at time zone 'America/Santiago')::date));
 end $$;
 
 -- Suma un uso (la app la llama cuando el pedido ya quedó guardado).
@@ -13880,7 +13887,7 @@ begin
   return jsonb_build_object('activo', (y ->> 'modulo')::boolean,
     'lista', (select coalesce(jsonb_agg(public.cfx_giftcard_json(g) order by g.created_at desc), '[]') from
       (select * from public.cfx_giftcards where negocio = n order by created_at desc limit 100) g),
-    'vendido_mes', (select coalesce(sum(monto), 0) from public.cfx_giftcards where negocio = n and not anulada and created_at >= date_trunc('month', now())),
+    'vendido_mes', (select coalesce(sum(monto), 0) from public.cfx_giftcards where negocio = n and not anulada and created_at >= date_trunc('month', now(), 'America/Santiago')),
     'saldo', (select coalesce(sum(saldo), 0) from public.cfx_giftcards where negocio = n and not anulada and vence >= public._cfx_gc_hoy()));
 end $$;
 
@@ -14689,6 +14696,8 @@ begin
   if e.estado = p_estado then return public.cfx_encargo_json(e) || jsonb_build_object('avisado', false); end if;
   if p_estado = 'anulado' and not coalesce((y ->> 'dueno')::boolean, false) then raise exception 'Solo el dueño anula (devuelve el abono)'; end if;
   if coalesce(p_cobro, 0) < 0 then raise exception 'Monto no válido'; end if;
+  if p_estado = 'entregado' and e.precio is not null and coalesce(p_cobro, 0) > greatest(0, e.precio - (e.abono - e.devuelto) - e.pagado) then  -- G226 2/6: igual que al abonar
+    raise exception 'Con eso pasa del precio ($%)', e.precio; end if;
   if p_estado = 'anulado' then dev := e.abono - e.devuelto; end if;
   update public.cfx_encargos set estado = p_estado, updated_at = now(),
     devuelto = devuelto + dev,
@@ -14957,7 +14966,7 @@ language sql immutable set search_path = '' as $$ select right(regexp_replace(co
 create or replace function public.cfx_garantia_json(g public.cfx_garantias, p_privado boolean default true) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object('que', g.que, 'cubre', g.cubre, 'detalle', g.detalle, 'meses', g.meses, 'desde', g.desde, 'hasta', g.hasta,
-    'dias', g.hasta - current_date, 'reclamo', g.reclamo, 'reclamo_nota', g.reclamo_nota, 'reclamo_at', g.reclamo_at, 'respuesta', g.respuesta,
+    'dias', g.hasta - (now() at time zone 'America/Santiago')::date, 'reclamo', g.reclamo, 'reclamo_nota', g.reclamo_nota, 'reclamo_at', g.reclamo_at, 'respuesta', g.respuesta,
     'resuelto_at', g.resuelto_at, 'nombre', case when p_privado then g.nombre else split_part(g.nombre, ' ', 1) end)
   || case when p_privado then jsonb_build_object('id', g.id, 'ref_tipo', g.ref_tipo, 'ref_id', g.ref_id, 'telefono', g.telefono, 'token', g.token,
        'con_cuenta', g.cliente_uid is not null, 'created_at', g.created_at) else '{}'::jsonb end
@@ -14972,9 +14981,9 @@ begin
   n := (y ->> 'negocio')::uuid;
   if not public._cfx_loc_mod('garantias', n) then return jsonb_build_object('activo', false, 'lista', '[]'::jsonb); end if;
   return jsonb_build_object('activo', true, 'dueno', coalesce((y ->> 'dueno')::boolean, false),
-    'cuenta', (select jsonb_build_object('vigentes', count(*) filter (where hasta >= current_date), 'vencen', count(*) filter (where hasta between current_date and current_date + 30),
+    'cuenta', (select jsonb_build_object('vigentes', count(*) filter (where hasta >= (now() at time zone 'America/Santiago')::date), 'vencen', count(*) filter (where hasta between (now() at time zone 'America/Santiago')::date and (now() at time zone 'America/Santiago')::date + 30),
                  'reclamos', count(*) filter (where reclamo = 'abierto')) from public.cfx_garantias where negocio = n),
-    'lista', (select coalesce(jsonb_agg(public.cfx_garantia_json(g) order by (g.reclamo = 'abierto') desc, (g.hasta < current_date), g.hasta), '[]')
+    'lista', (select coalesce(jsonb_agg(public.cfx_garantia_json(g) order by (g.reclamo = 'abierto') desc, (g.hasta < (now() at time zone 'America/Santiago')::date), g.hasta), '[]')
               from (select * from public.cfx_garantias where negocio = n order by (reclamo = 'abierto') desc, created_at desc limit 500) g));
 end $$;
 
@@ -15010,7 +15019,7 @@ begin
   d := nullif(p ->> 'desde', '')::date;
   if gid is null then
     if (select count(*) from public.cfx_garantias where negocio = n) >= 20000 then raise exception 'Llegaste al máximo de 20.000 garantías'; end if;
-    d := coalesce(d, current_date);
+    d := coalesce(d, (now() at time zone 'America/Santiago')::date);
     insert into public.cfx_garantias (negocio, ref_tipo, ref_id, cliente_uid, nombre, telefono, tel_norm, que, cubre, detalle, meses, desde, hasta, creado_por)
     values (n, rt, ri, nullif(p ->> 'cliente_uid', '')::uuid, coalesce(public._cfx_loc_txt(p ->> 'nombre', 80), ''), tel, public._cfx_gar_tel(tel),
       public._cfx_loc_txt(p ->> 'que', 120), cu, coalesce(public._cfx_loc_txt(p ->> 'detalle', 300), ''), m, d, (d + make_interval(months => m))::date, auth.uid())
@@ -15079,7 +15088,7 @@ begin
   select * into g from public.cfx_garantias where token = p_token for update;
   if g.id is null then return jsonb_build_object('ok', false, 'error', 'Garantía no encontrada'); end if;
   if not public._cfx_loc_mod('garantias', g.negocio) then return jsonb_build_object('ok', false, 'error', 'El negocio ya no tiene las garantías activas'); end if;
-  if g.hasta < current_date then return jsonb_build_object('ok', false, 'error', 'Esta garantía ya venció'); end if;
+  if g.hasta < (now() at time zone 'America/Santiago')::date then return jsonb_build_object('ok', false, 'error', 'Esta garantía ya venció'); end if;
   if g.reclamo = 'abierto' then return jsonb_build_object('ok', false, 'error', 'Ya enviaste un reclamo: el negocio te va a contactar'); end if;
   if char_length(nt) < 3 then return jsonb_build_object('ok', false, 'error', 'Cuéntanos qué pasó'); end if;
   update public.cfx_garantias set reclamo = 'abierto', reclamo_nota = nt, reclamo_at = now(), respuesta = '', resuelto_at = null, updated_at = now() where id = g.id;
@@ -16988,7 +16997,7 @@ begin
   end if;
   -- Sugerido: desde la última entrega, cada los meses de Configuración, 1 vez.
   return jsonb_build_object('existe', false, 'cada', (select meses_mantencion from public.talleres where id = tid), 'veces', 1, 'hechos', 0, 'nota', '',
-    'desde', coalesce((select max(coalesce(r.completada_at::date, r.fecha)) from public.reservas r where r.taller_id = tid and r.tel_norm = tn and r.estado = 'completada'), current_date));
+    'desde', coalesce((select max(coalesce((r.completada_at at time zone 'America/Santiago')::date, r.fecha)) from public.reservas r where r.taller_id = tid and r.tel_norm = tn and r.estado = 'completada'), (now() at time zone 'America/Santiago')::date));
 end $$;
 create or replace function public.taller_recordatorio_guardar(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -16998,12 +17007,12 @@ begin
   if not public.taller_recordar_puede(tid) then raise exception 'Activa Premium o el módulo Recordatorio de mantención'; end if;
   if length(tn) < 6 then raise exception 'El cliente necesita un WhatsApp para recordarle'; end if;
   begin d := (p ->> 'desde')::date; exception when others then d := null; end;
-  if d is null or d < current_date - 3650 or d > current_date + 730 then raise exception 'Revisa la fecha de inicio'; end if;
+  if d is null or d < (now() at time zone 'America/Santiago')::date - 3650 or d > (now() at time zone 'America/Santiago')::date + 730 then raise exception 'Revisa la fecha de inicio'; end if;
   n := coalesce((p ->> 'cada')::int, 0); v := coalesce((p ->> 'veces')::int, 0);
   if n not between 1 and 24 then raise exception 'Cada cuántos meses: entre 1 y 24'; end if;
   if v not between 1 and 12 then raise exception 'Cuántas veces: entre 1 y 12'; end if;
   -- Las fechas que ya pasaron (antes de hoy) cuentan como hechas: así la próxima es la que viene.
-  while h < v and (d + make_interval(months => n * (h + 1)))::date < current_date loop h := h + 1; end loop;
+  while h < v and (d + make_interval(months => n * (h + 1)))::date < (now() at time zone 'America/Santiago')::date loop h := h + 1; end loop;
   insert into public.recordatorios_cliente as k (taller_id, tel_norm, nombre, telefono, desde, cada_meses, veces, hechos, nota)
   values (tid, tn, left(trim(coalesce(p ->> 'nombre', '')), 80), left(trim(coalesce(p ->> 'telefono', '')), 30), d, n, v, h, left(trim(coalesce(p ->> 'nota', '')), 80))
   on conflict (taller_id, tel_norm) do update set nombre = coalesce(nullif(excluded.nombre, ''), k.nombre), telefono = coalesce(nullif(excluded.telefono, ''), k.telefono),
@@ -17024,7 +17033,7 @@ declare tid uuid := public.taller_de(auth.uid());
 begin
   if tid is null then raise exception 'Sin acceso'; end if;
   update public.recordatorios_cliente set hechos = least(hechos + 1, veces), avisado_at = now(), updated_at = now()
-  where taller_id = tid and tel_norm = public.tel_norm(p_tel) and hechos < veces and public.recordatorio_proxima(recordatorios_cliente) <= current_date + 15;
+  where taller_id = tid and tel_norm = public.tel_norm(p_tel) and hechos < veces and public.recordatorio_proxima(recordatorios_cliente) <= (now() at time zone 'America/Santiago')::date + 15;
 end $$;
 revoke all on function public.recordatorio_proxima(public.recordatorios_cliente), public.taller_recordar_puede(uuid), public.taller_recordatorio_ver(text),
   public.taller_recordatorio_guardar(jsonb), public.taller_recordatorio_borrar(text), public.taller_recordatorio_hecho(text) from public, anon, authenticated;
