@@ -713,7 +713,9 @@
   /* ---------- App instalable ---------- */
   function registrarSW() {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    navigator.serviceWorker.register(ROOT + 'sw.js', { scope: ROOT }).then((r) => r.update()).catch(() => {});
+    const poner = () => navigator.serviceWorker.register(ROOT + 'sw.js', { scope: ROOT }).then((r) => r.update()).catch(() => {});
+    // G227: la primera vez baja la app completa (~700 KB): parte 3 s después de cargar la página, para no competir con los datos.
+    if (navigator.serviceWorker.controller) poner(); else if (document.readyState === 'complete') setTimeout(poner, 3000); else addEventListener('load', () => setTimeout(poner, 3000), { once: true });
   }
   let instalar = null;
   global.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalar = e; document.dispatchEvent(new Event('bt:instalable')); });
@@ -737,7 +739,7 @@
     const esAdmin = !!(cuenta && ['admin', 'socio'].includes(cuenta.rol));
     if (lib && mayor(v, lib) && !esAdmin) return;
     if (!lib && !esAdmin) return;
-    avisada = true;
+    avisada = v;
     // G36 · núcleo: el admin (y el socio) la recibe sola apenas se publica; los usuarios, al liberarla, con el botón "🔄 Actualizar".
     if (global.CodeFixAuto) { global.CodeFixAuto(v, actualizar, { admin: esAdmin }); return; }
     // Recién abierta la app: se actualiza sola (una vez por versión, para no quedar en un bucle si el servidor aún no publica).
@@ -756,6 +758,22 @@
   async function actualizar() {
     const b = document.getElementById('btActualizar');
     if (b) { b.disabled = true; b.textContent = 'Actualizando…'; }
+    // G227: el service worker baja la versión completa y recién ahí cambia. Sin internet sigue la que hay (antes se borraba lo guardado y la app no abría).
+    const sw = 'serviceWorker' in navigator && navigator.serviceWorker.controller;
+    const r = sw && await new Promise((ok) => {
+      const ch = new MessageChannel(); ch.port1.onmessage = (e) => ok(e.data);
+      sw.postMessage({ tipo: 'actualizar' }, [ch.port2]); setTimeout(ok, 45000);
+    });
+    if (r && r.ok) { location.reload(); return; }
+    if (r) {
+      if (b) { b.disabled = false; b.textContent = 'Reintentar'; }
+      const t = document.getElementById('cfxAutoUpd'); if (t) t.remove();
+      // No quedó instalada: que no diga "App actualizada" ni espere media hora para ofrecerla otra vez.
+      try { sessionStorage.removeItem('cfx:actualizada'); localStorage.removeItem('cfx:auto:hecha:' + avisada); } catch (e) { /* sin storage */ }
+      avisada = false;
+      toast(/publicando/.test(r.error || '') ? r.error : 'No se pudo actualizar: revisa tu internet.');
+      return;
+    }
     try {
       if ('caches' in global) { const k = await caches.keys(); await Promise.all(k.map((x) => caches.delete(x))); }
       const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
