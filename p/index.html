@@ -77,7 +77,7 @@
   await App.cargarPublica();
   let b;
   const cargar = async () => {
-    try { b = await App.rpc('pasaporte_ver', { p_token: token, p_clave: clave }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'p'); $('cargando').textContent = '⚠️ ' + e.message; return; }
+    try { const pedir = () => App.rpc('pasaporte_ver', { p_token: token, p_clave: clave }); b = await (b ? pedir() : App.insistir(pedir, $('cargando'))); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'p'); $('cargando').textContent = '⚠️ ' + e.message; return; }
     if (!b) { $('cargando').textContent = 'Este pasaporte ya no está activo.'; return; }
     pintar();
   };

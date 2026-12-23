@@ -62,7 +62,7 @@
   await App.cargarPublica();
   let g;
   const cargar = async () => {
-    try { g = await App.rpc('garantia_ver', { p_token: token }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'g'); $('cargando').textContent = '⚠️ ' + e.message; return; }
+    try { const pedir = () => App.rpc('garantia_ver', { p_token: token }); g = await (g ? pedir() : App.insistir(pedir, $('cargando'))); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'g'); $('cargando').textContent = '⚠️ ' + e.message; return; }
     if (!g) { $('cargando').textContent = 'Esta garantía ya no está activa.'; return; }
     pintar();
   };
