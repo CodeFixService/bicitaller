@@ -1,32 +1,100 @@
-/* BiciTaller · Service worker: app instalable, funciona con mala señal y recibe notificaciones.
-   Siempre intenta traer la versión nueva de internet (así nunca queda una versión vieja);
-   si no hay señal, usa la copia guardada. */
-const CACHE = 'bt-v2.75';
-const BASE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  'shared/app.css', 'shared/app.js', 'shared/publica.js', 'shared/ayuda-mas.js', 'shared/errores.js', 'shared/cola.js', 'shared/empresa.js', 'shared/buscar.js', 'shared/limpiar.js', 'shared/equipos.js', 'shared/filtro.js', 'shared/vendor/letras/inter.woff2', 'shared/vendor/letras/roboto.woff2', 'shared/vendor/letras/open-sans.woff2', 'shared/vendor/letras/montserrat.woff2', 'shared/vendor/letras/nunito.woff2', 'shared/ui.js', 'shared/vendor/bootstrap-utilities.min.css', 'shared/seguro.js', 'shared/vitrina.js', 'shared/datos.js', 'shared/carga.js', 'shared/ayuda.js', 'shared/midominio.js', 'shared/encargos.js', 'shared/garantias.js', 'shared/ficha.js', 'shared/tallas.js', 'shared/arriendos.js', 'shared/ofertas.js', 'shared/ia.js', 'shared/est-motor.js', 'shared/est-importador.js', 'shared/est-links.js', 'shared/estudio.js', 'shared/recurrente.js', 'shared/cierre.js', 'shared/qr.js', 'shared/comprobante.js', 'shared/tap.js', 'shared/boleta.js', 'shared/modulos.js', 'shared/premium.js', 'shared/humano.js', 'shared/verificar.js', 'shared/pagos.js', 'shared/respaldo.js', 'shared/voz.js', 'shared/fotos.js', 'shared/fabrica.js', 'shared/catalogo.js', 'shared/ingreso.js', 'shared/auto.js', 'shared/barra.js', 'shared/tema.css', 'shared/iconos.js', 'shared/instalar.js', 'shared/config.js', 'shared/vendor/supabase.js', 'shared/vendor/qrcode.js', 'shared/vendor/leaflet.js', 'shared/vendor/leaflet.css',
+/* BiciTaller · Service worker
+   G227: cada teléfono abre con la versión que tiene guardada (al instante y con mala señal). Antes preguntaba por internet cada archivo en cada apertura.
+   La versión nueva llega como en las otras apps: al administrador apenas se publica; a los demás cuando se libera, con "🔄 Actualizar".
+   Cada versión vive en su propio caché "bt-app-<versión>" y "bt-meta" guarda cuál se está usando. También recibe las notificaciones. */
+// G227: la lista no lleva los íconos de 512 (los pide el teléfono al instalar) ni las letras que casi nadie usa: la elegida se guarda al usarla.
+//   'x/' ya es la página 'x/index.html': no se baja dos veces. 'no-cache' = pregunta si cambió; lo que ya bajó la página no se baja de nuevo.
+//   app.css y app.js van con el mismo '?v=' que usan las páginas: con otra dirección se bajarían dos veces.
+const BASE = ['./', 'manifest.webmanifest', 'icons/icon-192.png',
+  'shared/app.css?v=2.2', 'shared/app.js?v=2.2', 'shared/adelanto.js', 'shared/tarde.js', 'shared/publica.js', 'shared/ayuda-mas.js', 'shared/errores.js', 'shared/cola.js', 'shared/empresa.js', 'shared/buscar.js', 'shared/limpiar.js', 'shared/equipos.js', 'shared/filtro.js', 'shared/vendor/letras/inter.woff2', 'shared/ui.js', 'shared/vendor/bootstrap-utilities.min.css', 'shared/seguro.js', 'shared/vitrina.js', 'shared/datos.js', 'shared/carga.js', 'shared/ayuda.js', 'shared/midominio.js', 'shared/encargos.js', 'shared/garantias.js', 'shared/ficha.js', 'shared/tallas.js', 'shared/arriendos.js', 'shared/ofertas.js', 'shared/ia.js', 'shared/est-motor.js', 'shared/est-importador.js', 'shared/est-links.js', 'shared/estudio.js', 'shared/recurrente.js', 'shared/cierre.js', 'shared/qr.js', 'shared/comprobante.js', 'shared/tap.js', 'shared/boleta.js', 'shared/modulos.js', 'shared/premium.js', 'shared/humano.js', 'shared/verificar.js', 'shared/pagos.js', 'shared/respaldo.js', 'shared/voz.js', 'shared/fotos.js', 'shared/fabrica.js', 'shared/catalogo.js', 'shared/ingreso.js', 'shared/auto.js', 'shared/barra.js', 'shared/tema.css', 'shared/iconos.js', 'shared/instalar.js', 'shared/config.js', 'shared/vendor/supabase.js', 'shared/vendor/qrcode.js', 'shared/vendor/leaflet.js', 'shared/vendor/leaflet.css',
   'admin/', 'admin/admin.js', 'taller/', 'taller/taller.js', 'cliente/', 't/', 'r/', 'n/', 'd/', 'u/', 'p/', 'g/', 'legal/'];
+const META = 'bt-meta';
+let reinstalando = null;
+const pedirVersion = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => String(j.version));
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE.map((u) => new Request(u, { cache: 'reload' })))).catch((err) => cfxFalla(err, 'install')).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim()));
-});
-// Cloudflare redirige ".../index.html" a ".../" (p. ej. el enlace de recuperar contraseña): una respuesta con marca de redirección
-// no se puede entregar a una página (Chrome muestra ERR_FAILED), así que se entrega una copia limpia.
+// Algunos hostings (Cloudflare) redirigen ".../index.html" a ".../": se guarda una copia sin la marca de redirección.
 async function limpia(res) {
   if (!res || !res.redirected) return res;
   return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers });
 }
-self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  const fresco = e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request, { cache: 'no-cache' });
-  e.respondWith(fresco.then(limpia).then((res) => {
-    if (res.ok) { const copia = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); }
-    return res;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html')).then(limpia)));
+async function versionActual() {
+  const r = await (await caches.open(META)).match('actual');
+  return r ? r.text() : null;
+}
+// G227 🔤 Las letras ya guardadas pasan de una versión a otra (la elegida sigue sirviendo sin internet). Si algún día cambia una letra, va con otro nombre.
+async function traerLetras(c, pre) {
+  for (const k of await caches.keys()) {
+    if (!k.startsWith(pre)) continue;
+    const v = await caches.open(k);
+    for (const r of await v.keys()) if (/\/vendor\/letras\//.test(r.url) && !(await c.match(r))) await c.put(r, await v.match(r));
+  }
+}
+// Descarga todos los archivos de una versión y la deja como la actual (si falta algo, no cambia nada).
+async function instalarVersion(v) {
+  const c = await caches.open('bt-app-' + v);
+  const marca = '?v=' + v + '&t=' + Date.now();
+  const conf = await (await fetch('shared/config.js' + marca, { cache: 'no-store' })).text();
+  if (!conf.includes("VERSION: '" + v + "'")) throw new Error('La versión ' + v + ' aún se está publicando. Prueba de nuevo en unos minutos.');
+  await Promise.all(BASE.map(async (f) => {
+    const res = await fetch(f, { cache: 'no-cache' });
+    if (!res.ok) throw new Error('No se pudo descargar ' + f);
+    await c.put(new Request(f), await limpia(res));
+  }));
+  await traerLetras(c, 'bt-app-');
+  await (await caches.open(META)).put('actual', new Response(v));
+  for (const k of await caches.keys()) if (k.startsWith('bt-') && k !== META && k !== 'bt-app-' + v) await caches.delete(k);
+  return v;
+}
+
+// G227: si ya hay un sw.js trabajando, el nuevo toma el mando al cerrar la app. Relevarlo con la app abierta dejaba a veces la recarga pegada (3 a 10 % en las pruebas).
+//   La versión no espera por esto: "Actualizar" la baja con cualquiera de los dos.
+self.addEventListener('install', (e) => {
+  // Primera vez en este celular: guarda la versión publicada hoy. Si ya había una, la conserva.
+  e.waitUntil(versionActual().then((v) => v || pedirVersion().then(instalarVersion)).catch((err) => cfxFalla(err, 'install')).then(() => self.registration.active || self.skipWaiting()));
 });
+// La copia de antes de G227 (bt-v2.75) sobra cuando ya hay una versión completa guardada.
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  await self.clients.claim();
+  const v = await versionActual();
+  if (!v || !(await caches.has('bt-v2.75'))) return;
+  await caches.delete('bt-v2.75');
+  // Esa copia mostraba siempre lo último publicado: si salió otra versión mientras este sw.js esperaba, se baja, para no volver atrás.
+  pedirVersion().then((n) => n !== v && instalarVersion(n)).catch(() => {});
+})()));
+
+// Botón "Actualizar": baja la versión publicada y avisa cuando está lista.
+self.addEventListener('message', (e) => {
+  if (!e.data || e.data.tipo !== 'actualizar') return;
+  const port = e.ports && e.ports[0];
+  e.waitUntil(pedirVersion().then(instalarVersion)
+    .then((v) => port && port.postMessage({ ok: true, version: v }))
+    .catch((err) => port && port.postMessage({ ok: false, error: (err && err.message) || String(err) })));
+});
+
+// Primero la versión guardada; si falta un archivo, se pide a internet.
+self.addEventListener('fetch', (e) => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return; // Supabase y otros: siempre a internet
+  if (/\/(version\.json|sw\.js)$/.test(url.pathname)) return; // siempre desde internet
+  e.respondWith((async () => {
+    const v = await versionActual();
+    if (!v && !reinstalando) reinstalando = pedirVersion().then(instalarVersion).catch((err) => cfxFalla(err, 'install')).then(() => { reinstalando = null; });
+    const c = v ? await caches.open('bt-app-' + v) : null;
+    const hit = c && (await c.match(req, { ignoreSearch: true }) || (/\/index\.html$/.test(url.pathname) && await c.match(url.pathname.replace(/index\.html$/, ''))));
+    if (hit) return limpia(hit);
+    try {
+      const res = await limpia(await fetch(req));
+      if (res.ok && c && url.pathname.startsWith(new URL(self.registration.scope).pathname)) c.put(req, res.clone());
+      return res;
+    } catch (err) {
+      // Sin internet: lo guardado, aunque sea de la copia anterior a G227 (si aún no se alcanza a bajar una versión completa).
+      const g = await caches.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && await caches.match('./', { ignoreSearch: true }));
+      if (g) return limpia(g);
+      return Response.error();
+    }
+  })());
+});
+
 // G61 a 📲 Confirma al servidor que el aviso llegó (así deja de reenviarlo). Sin red: el servidor reintenta.
 function cfxAck(e, d) {
   if (!d || !d.ack || !/^https:\/\//.test(d.ackUrl || '')) return;

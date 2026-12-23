@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#16a34a">
 <meta name="robots" content="noindex">
+<link rel="preconnect" href="https://iwvjthcmufirbnotgixi.supabase.co" crossorigin>
 <title>Mi taller</title>
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
@@ -51,15 +52,29 @@
   .fotos button { position: absolute; top: 4px; right: 4px; padding: 2px 8px; }
 </style>
 <script>window.CFX_ANTES=[];["error","unhandledrejection"].forEach(function(t){addEventListener(t,CFX_ANTES[t]=function(e){CFX_ANTES.push([t,e])},true)})</script>
+<script>
+// G227 🚀 Lo que esta pantalla pide siempre al abrir sale al tiro, mientras carga el resto (núcleo adelanto.js; solo lecturas).
+window.CFX_PIDE = { sesion: 'bt-auth', lista: (id) => {
+  let c = {}; try { c = JSON.parse(localStorage.getItem('bt:cuenta')) || {}; } catch (e) { /* nada */ }
+  if (c.id !== id || !/^(taller|equipo)$/.test(c.rol) || !c.taller_id) return [];
+  const t = 'select=*&taller_id=eq.' + c.taller_id, L = ['mi_cuenta', 'config_publica', 'taller_panel', 'chat_lista', 'cfx_modulos', 'servicios?' + t + '&order=orden.asc,nombre.asc', 'promos?' + t + '&order=created_at.desc',
+    'notificaciones?select=id,titulo,cuerpo,url,leida,created_at&order=created_at.desc&limit=60*', 'notificaciones?select=*&order=created_at.desc&limit=60'].concat(c.rol === 'taller' ? 'cfx_pago_estado' : []);
+  if (!/^#?(hoy)?$/.test(location.hash)) return L;
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), h = new Date(Date.parse(f + 'T12:00:00Z') + 120 * 864e5).toISOString().slice(0, 10);
+  const r = (hasta, e) => ['taller_reservas', { p_desde: f, p_hasta: hasta, p_estados: e }];  // las 5 de pintarHoy
+  return L.concat([r(f, null), r(f, ['en_revision']), r(f, ['cancelada']), r(h, ['por_pagar']), r(f, ['recibida', 'en_reparacion', 'esperando_repuesto', 'lista'])]);
+} };
+</script>
 <script defer fetchpriority="high" src="../shared/errores.js"></script>
 <script defer fetchpriority="high" src="../shared/cola.js"></script>
 <script defer fetchpriority="high" src="../shared/equipos.js"></script>
 <script defer fetchpriority="high" src="../shared/seguro.js"></script>
 <script defer fetchpriority="high" src="../shared/carga.js"></script>
 <script defer fetchpriority="high" src="../shared/humano.js"></script>
+<script defer fetchpriority="high" src="../shared/tarde.js" data-falta="pagos vitrina respaldo modulos"></script>
 <script>window.CFX_BARRA = { orden: ['hoy', 'agenda', '+', 'reservas', 'mas'], nuevo: { texto: 'Reserva', ir: 'agenda', click: '#agNueva' } }; // barra de abajo (núcleo)</script>
 </head>
-<body class="con-tabs">
+<body class="con-tabs cfx-con-barra">
 <header class="top">
   <div class="logo" id="hLogo"></div><h1 id="hNombre">Mi taller</h1>
   <button class="icon-btn" id="chatBtn" type="button"></button>
@@ -178,6 +193,7 @@
 </nav>
 
 <script defer fetchpriority="high" src="../shared/config.js?v=2.2"></script>
+<script defer fetchpriority="high" src="../shared/adelanto.js"></script>
 <script defer fetchpriority="high" src="../shared/vendor/supabase.js"></script>
 <script defer fetchpriority="high" src="../shared/vendor/qrcode.js"></script>
 <script defer fetchpriority="high" src="../shared/app.js?v=2.2"></script>
@@ -192,14 +208,10 @@
 <script defer fetchpriority="high" src="../shared/auto.js"></script>
 <script defer fetchpriority="high" src="../shared/fotos.js"></script>
 <script defer fetchpriority="high" src="../shared/voz.js"></script>
-<script defer fetchpriority="high" src="../shared/respaldo.js"></script>
-<script defer fetchpriority="high" src="../shared/pagos.js"></script>
 <script defer fetchpriority="high" src="../shared/verificar.js"></script>
 <script defer fetchpriority="high" src="../shared/premium.js"></script>
-<script defer fetchpriority="high" src="../shared/modulos.js"></script>
 <script defer fetchpriority="high" src="../shared/ayuda.js"></script>
 <script defer fetchpriority="high" src="../shared/datos.js"></script>
-<script defer fetchpriority="high" src="../shared/vitrina.js"></script>
 <script defer fetchpriority="high" src="../shared/ui.js"></script>
 <script defer fetchpriority="high" src="../shared/limpiar.js"></script>
 <script defer fetchpriority="high" src="../shared/buscar.js"></script>

@@ -30,6 +30,7 @@
   let P = null;           // taller_panel()
   let servicios = [], promos = [];
   let vista = 'hoy';
+  let recien = false;  // G227: el Inicio que se pinta al abrir usa el panel que acaba de llegar
 
   /* ---------- Carga ---------- */
   async function cargarPanel() {
@@ -141,7 +142,7 @@
   }
   async function pintarHoy() {
     buscadorInicio();
-    try { await cargarPanel(); } catch (e) { /* sin red: usa lo último */ }
+    try { if (!recien) await cargarPanel(); } catch (e) { /* sin red: usa lo último */ }
     const t = P.taller, hoy = P.hoy;
     // Lo que falta para recibir reservas online
     const falta = [];
@@ -167,11 +168,14 @@
         : 'Reservas online este mes: ' + P.uso.reservas_mes + ' de ' + P.plan.limites.reservas_mes + '.') + '</p>' +
       '<div class="btns"><button class="' + (prem ? 'alt' : 'gold') + '" data-m="plan">' + (prem ? 'Ver mi plan' : '⭐ Activar Premium') + '</button></div></div>' : '';
     let lista = [];
+    // G227 🚀 las 5 a la vez (antes las 4 de abajo esperaban a la primera)
+    const otras = Promise.all([reservas(hoy, hoy, ['en_revision']), reservas(hoy, hoy, ['cancelada']).then((l) => l.filter((r) => r.abono_estado === 'devolver')),
+      reservas(hoy, App.sumarDias(hoy, 120), ['por_pagar']), reservas(hoy, hoy, EN_TALLER)]);
+    otras.catch(() => { /* se ataja abajo */ });
     try { lista = await reservas(hoy, hoy, null); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('hHoy').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     let rev = [], dev = [], pag = [], taller = [], falla = false;
     try {
-      [rev, dev, pag, taller] = await Promise.all([reservas(hoy, hoy, ['en_revision']), reservas(hoy, hoy, ['cancelada']).then((l) => l.filter((r) => r.abono_estado === 'devolver')),
-        reservas(hoy, App.sumarDias(hoy, 120), ['por_pagar']), reservas(hoy, hoy, EN_TALLER)]);
+      [rev, dev, pag, taller] = await otras;
     } catch (e) { falla = true; }
     pintarReferidos();
     const hoyAct = lista.filter((r) => !['cancelada', 'rechazada', 'expirada', 'por_pagar'].includes(r.estado));
@@ -1039,6 +1043,7 @@
       hojaMas = { m, h };
     }
     subMas = m;
+    if (m === 'servicios' && window.CFX_TARDE) { CFX_TARDE.traer('pagos').catch(() => { /* sale sin la etiqueta */ }).then(() => { if (subMas === m) F[m](); }); return; }  // G227: CFX_TIPO
     F[m]();
   }
   function verMas(m) {
@@ -1586,6 +1591,7 @@
         '<div class="btns"><button type="button" data-sin-atras data-ofrecer="stock">🧩 Ver el módulo</button></div></div>';
       return;
     }
+    if (window.CFX_TARDE) await CFX_TARDE.traer('pagos').catch(() => { /* sale sin la etiqueta */ });  // G227: CFX_TIPO
     ST = s;
     const bajos = porPedir();
     let fxRp = null;
@@ -2497,7 +2503,7 @@
       if (k === 'sop') window.open(App.wa(sop, 'Hola 👋 Soy ' + yo.nombre + ' de ' + P.taller.nombre + ' (BiciTaller).'), '_blank', 'noopener');
       else if (k === 'salir') App.salir();
       else if (k === 'verif') CFX_VERIFICAR.abrir({ rpc });
-      else if (k === 'respaldo') { try { CFX_RESPALDO.excel('respaldo-' + P.taller.nombre, await rpc('mi_respaldo')); toast('💾 Respaldo descargado'); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
+      else if (k === 'respaldo') { try { await CFX_RESPALDO.excel('respaldo-' + P.taller.nombre, await rpc('mi_respaldo')); toast('💾 Respaldo descargado'); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
       else if (k === 'limpiar') { if (!await confirmar('¿Borrar todos los comprobantes ya revisados? No se puede deshacer.')) return; try { const n = await rpc('taller_limpiar_comprobantes'); toast('🧹 ' + n + ' borrados'); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); } }
     };
   }
@@ -2534,7 +2540,9 @@
   document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => { if (b.dataset.v !== 'detalle') volverA = b.dataset.v; }));
   const h = location.hash.slice(1);
   const hm = /^mas\/(\w+)$/.exec(h);
+  recien = true;
   if (h === 'plan') { subMas = 'plan'; showOrig('mas'); }
   else if (hm) { subMas = hm[1]; showOrig('mas'); }
   else showOrig(['hoy', 'agenda', 'reservas', 'clientes', 'mas'].includes(h) ? h : 'hoy');
+  recien = false;
 })();
