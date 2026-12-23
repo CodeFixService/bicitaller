@@ -78,6 +78,8 @@
   const fila = (t, id, p) => rpc('taller_fila_guardar', { p_tabla: t, p_id: id || nuevoId(), p });
   const sinFila = (t, id) => rpc('taller_fila_borrar', { p_tabla: t, p_id: id });
   async function filas(t, lista) { let pend = null; for (const x of lista) { try { await fila(t, null, x); } catch (e) { if (!e.cola) throw e; pend = e; } } if (pend) throw pend; }
+  // G226: si el teléfono no deja copiar, lo dice (antes no pasaba nada).
+  const copiar = (t, ok) => Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(() => toast(ok), () => modal('<h2>📋 Copia esto</h2><p class="muted">Tu teléfono no dejó copiar solo: mantenlo apretado y elige Copiar.</p><pre class="link" style="white-space:pre-wrap;font:inherit;user-select:all">' + esc(t) + '</pre><div class="btns"><button data-cerrar>Cerrar</button></div>'));
   const linkReservas = () => App.ROOT + 't/?s=' + P.taller.slug;
   const reservas = (desde, hasta, estados) => rpc('taller_reservas', { p_desde: desde, p_hasta: hasta, p_estados: estados || null });
 
@@ -171,17 +173,19 @@
       reservas(hoy, App.sumarDias(hoy, 120), ['por_pagar']), reservas(hoy, hoy, EN_TALLER)]);
     otras.catch(() => { /* se ataja abajo */ });
     try { lista = await reservas(hoy, hoy, null); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('hHoy').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
-    let rev = [], dev = [], pag = [], taller = [];
+    let rev = [], dev = [], pag = [], taller = [], falla = false;
     try {
       [rev, dev, pag, taller] = await otras;
-    } catch (e) { /* sin red */ }
+    } catch (e) { falla = true; }
     pintarReferidos();
     const hoyAct = lista.filter((r) => !['cancelada', 'rechazada', 'expirada', 'por_pagar'].includes(r.estado));
-    $('kHoy').textContent = hoyAct.length; $('kTaller').textContent = taller.length;
+    $('kHoy').textContent = hoyAct.length;
+    $('hHoy').innerHTML = hoyAct.length ? hoyAct.map((r) => tarjeta(r)).join('') : '<p class="muted" style="margin:0">Sin reservas para hoy.</p>';
+    if (falla) { toast('No se pudo cargar el tablero. Revisa tu internet.'); return; }  // G226: queda lo que había (antes decía 0 bicis en el taller)
+    $('kTaller').textContent = taller.length;
     pintarTablero(taller);
     $('cRevisar').classList.toggle('hidden', !rev.length);
     $('hRevisar').innerHTML = rev.map((r) => tarjeta(r, botonesRevisar(r))).join('');
-    $('hHoy').innerHTML = hoyAct.length ? hoyAct.map((r) => tarjeta(r)).join('') : '<p class="muted" style="margin:0">Sin reservas para hoy.</p>';
     $('cDevolver').classList.toggle('hidden', !dev.length);
     $('hDevolver').innerHTML = dev.map((r) => tarjeta(r, '<div class="btns" style="margin-top:10px"><a class="btn small alt" target="_blank" rel="noopener" href="' +
       App.wa(r.telefono, 'Hola ' + r.nombre.split(' ')[0] + ', te escribimos de ' + P.taller.nombre + ' por la devolución de tu abono de ' + plata(r.abono_monto) + '. ¿A qué cuenta te transferimos?') +
@@ -460,12 +464,16 @@
      AGENDA (con bloqueos de días y horas)
      ===================================================================== */
   let agFecha = null, agRes = [], agBloq = [];
+  let agTurno = 0, rTurno = 0;  // G226: solo pinta la última pedida (una respuesta lenta de otro día o bandeja tapaba la elegida)
   async function cargarAgenda() {
     if (!agFecha) { agFecha = P.hoy; $('agFecha').value = agFecha; }
+    const turno = ++agTurno;
     const desde = App.sumarDias(agFecha, -2), hasta = App.sumarDias(agFecha, 12);
     try {
-      [agRes, agBloq] = await Promise.all([reservas(desde, hasta, null), App.leerGuardado('bloqueos:' + desde + ':' + hasta, () => sb.from('bloqueos').select('*').eq('taller_id', T).gte('fecha', desde).lte('fecha', hasta))]);
-    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('agSlots').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+      const x = await Promise.all([reservas(desde, hasta, null), App.leerGuardado('bloqueos:' + desde + ':' + hasta, () => sb.from('bloqueos').select('*').eq('taller_id', T).gte('fecha', desde).lte('fecha', hasta))]);
+      if (turno !== agTurno) return;
+      [agRes, agBloq] = x;
+    } catch (e) { if (turno !== agTurno) return; window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('agSlots').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     let html = '';
     for (let i = 0; i <= 14; i++) {
       const f = App.sumarDias(desde, i), d = App.fechaDe(f);
@@ -583,15 +591,17 @@
   async function cargarReservas() {
     montarFxR();
     $('rSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === filtroR));
-    const hoy = P.hoy;
+    const hoy = P.hoy, turno = ++rTurno;
     try {
-      listaR = filtroR === 'revisar' ? await reservas(hoy, hoy, ['en_revision'])
+      const l = filtroR === 'revisar' ? await reservas(hoy, hoy, ['en_revision'])
         : filtroR === 'proximas' ? await reservas(hoy, App.sumarDias(hoy, 120), ['confirmada'])
         : filtroR === 'taller' ? await reservas(hoy, hoy, EN_TALLER)
         : filtroR === 'pagando' ? await reservas(hoy, hoy, ['por_pagar'])
         : filtroR === 'devolver' ? (await reservas(hoy, hoy, ['cancelada'])).filter((r) => r.abono_estado === 'devolver')
         : (await reservas(App.sumarDias(hoy, -90), App.sumarDias(hoy, 1), null)).filter((r) => ['completada', 'no_asistio', 'cancelada', 'rechazada', 'expirada'].includes(r.estado)).reverse();
-    } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('rLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+      if (turno !== rTurno) return;
+      listaR = l;
+    } catch (e) { if (turno !== rTurno) return; window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); $('rLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     pintarReservas();
   }
   function pintarReservas() {
@@ -608,13 +618,17 @@
     const c = e.target.closest('[data-r]'); if (c) abrirDetalle(c.dataset.r);
   };
 
-  let detalle = null, items = [];
+  let detalle = null, items = [], trabajoBase = '';
+  // G226: lo escrito en la orden (ítems, diagnóstico, notas…) y todavía sin 💾 se guarda antes de volver a dibujarla (al cambiar de estado, calificar… se perdía).
+  const trabajoTxt = () => JSON.stringify([items.map((x) => [x.nombre, x.cant, x.precio, x.foto]), $('dDiag').value, $('dNotas').value, $('dMec').value, $('dProx').value]);
+  const sinGuardar = () => !!(vista === 'detalle' && detalle && $('dDiag') && $('dItems') && trabajoBase && trabajoTxt() !== trabajoBase);
   async function abrirDetalle(id) {
     let r = null;
+    if (sinGuardar() && detalle.id === id) { try { await guardarTrabajo(true); } catch (e) { return; } }
     try { r = (await rpc('taller_reservas', { p_desde: P.hoy, p_hasta: P.hoy, p_estados: null, p_id: id }))[0]; }
     catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); return; }
     if (!r) { toast('No encontré la reserva'); return; }
-    detalle = r; items = JSON.parse(JSON.stringify(r.items || [])); fotosR = [];
+    detalle = r; trabajoBase = ''; items = JSON.parse(JSON.stringify(r.items || [])); fotosR = [];
     // Reserva online sin detalle todavía: parte con el servicio reservado.
     if (!items.length && r.servicio_id && r.precio) items = [{ nombre: r.servicio_nombre, cant: 1, precio: r.precio }];
     const e = ESTADOS[r.estado] || [r.estado, ''];
@@ -681,7 +695,7 @@
     show('detalle');
     $('dVolver').onclick = () => history.length > 1 ? show(volverA) : show('reservas');
     if ($('dChat')) $('dChat').onclick = () => App.abrirChat(T, r.cliente_id, r.nombre);
-    $('dLink').onclick = () => { navigator.clipboard.writeText(link).then(() => toast('🔗 Enlace copiado')); };
+    $('dLink').onclick = () => { copiar(link, '🔗 Enlace copiado'); };
     if ($('dFicha') && window.CFX_FICHA) CFX_FICHA.boton($('dFicha'), { rpc, ref_tipo: 'reserva', ref_id: r.id, titulo: [r.bici, r.nombre].filter(Boolean).join(' · ') });  // G209 d 📋
     const dom = $('dDom'); if (dom) dom.onclick = () => editarDomicilio(r, () => abrirDetalle(r.id));  // G59g
     const gar = $('dGar'); if (gar) gar.onclick = () => editarGarantia(null, { reserva: r.id, nombre: r.nombre, telefono: r.telefono, bici: r.bici || r.servicio_nombre, detalle: r.servicio_nombre }, () => abrirDetalle(r.id));  // G59h
@@ -708,12 +722,12 @@
     const pas = $('dPas'); if (pas) pas.onclick = () => editarPasaporte(r.pasaporte_id || null, { bici: r.bici, dueno: r.nombre, telefono: r.telefono, reserva: r.id }, () => abrirDetalle(r.id));  // G59f
     $('v-detalle').onclick = async (ev) => {
       if (await accionesComunes(ev)) return;
-      if (ev.target.closest('#dCobrar')) { await guardarTrabajo(true); cobrarOrden(r.id, () => abrirDetalle(r.id)); return; }
+      if (ev.target.closest('#dCobrar')) { try { await guardarTrabajo(true); } catch (e) { return; } cobrarOrden(r.id, () => abrirDetalle(r.id)); return; }
       const be = ev.target.closest('[data-e]'); if (!be) return;
       const est = be.dataset.e;
       if (['no_asistio', 'cancelada'].includes(est) && !await confirmar(est === 'no_asistio' ? 'El cliente no llegó: pierde el abono. ¿Confirmar?' : r.abono_estado === 'sin_abono' ? '¿Anular esta orden? Sale del tablero.' : 'Cancelar la reserva: tendrás que devolver el abono. ¿Confirmar?')) return;
       try {
-        if (est === 'completada' || est === 'lista') await guardarTrabajo(true);
+        if (est === 'completada' || est === 'lista' || sinGuardar()) await guardarTrabajo(true);
         await rpc('taller_estado', { p_id: r.id, p_estado: est });
         sb.functions.invoke('servidor').catch(() => {});
         toast((ESTADOS[est] || [est])[0]); await abrirDetalle(r.id);
@@ -736,7 +750,7 @@
       };
       $('dItems').onclick = async (ev) => {
         const im = ev.target.closest('[data-fver]'); if (im) { App.verImagen(im.src, im.alt, 'dano.jpg'); return; }
-        const q = ev.target.closest('[data-fq]'); if (q) { if (!await confirmar('¿Quitar la foto de este ítem?')) return; delete items[+q.dataset.fq].foto; await guardarTrabajo(true).catch(() => {}); pintarFotos(detalle.id); return; }
+        const q = ev.target.closest('[data-fq]'); if (q) { if (!await confirmar('¿Quitar la foto de este ítem?')) return; const it = items[+q.dataset.fq], foto = it.foto; delete it.foto; await guardarTrabajo(true).catch(() => { it.foto = foto; }); pintarFotos(detalle.id); return; }
         const x = ev.target.closest('[data-x]'); if (x) { items.splice(+x.dataset.x, 1); pintarItems(); }
       };
       $('dItems').onchange = async (ev) => {  // G91 📸 foto del daño del ítem
@@ -784,12 +798,17 @@
       pintarCheck();
       $('dCheck').onclick = async (ev) => {
         const b = ev.target.closest('[data-ck]'); if (!b) return;
-        const k = b.dataset.ck, antes = Object.assign({}, detalle.checklist || {}), v = CHECK_SIG[antes[k] || ''];
+        const D = detalle, k = b.dataset.ck, antes = Object.assign({}, D.checklist || {}), v = CHECK_SIG[antes[k] || ''];
         const nuevo = Object.assign({}, antes); if (v) nuevo[k] = v; else delete nuevo[k];
-        detalle.checklist = nuevo; pintarCheck();
-        try { detalle.checklist = await rpc('taller_checklist', { p_id: detalle.id, p_check: nuevo }); }
-        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); detalle.checklist = antes; pintarCheck(); toast(err.message); }
+        D.checklist = nuevo; pintarCheck();
+        // G226: los toques seguidos se guardan en orden y una respuesta vieja no borra la marca recién puesta.
+        const n = checkN = checkN + 1, listo = checkFila; let ok; checkFila = new Promise((x) => { ok = x; });
+        await listo;
+        try { const x = await rpc('taller_checklist', { p_id: D.id, p_check: nuevo }); if (n === checkN) D.checklist = x; }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); if (!err.cola && n === checkN) { D.checklist = antes; if (detalle === D) pintarCheck(); } toast(err.message); }
+        finally { ok(); }
       };
+      trabajoBase = trabajoTxt();
     }
     const bc = $('dCal');
     if (bc) bc.onclick = async () => {
@@ -797,7 +816,7 @@
       catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
     };
   }
-  let volverA = 'reservas';
+  let volverA = 'reservas', checkN = 0, checkFila = Promise.resolve();
   // G202 #21 📲 Copia de cada foto de la orden en el teléfono (Descargas/galería): a los 7 días de cerrar la orden se borran de la nube.
   const copiaOn = () => { try { return localStorage.getItem('tl_foto_copia') !== '0'; } catch (e) { return true; } };
   function copiaFoto(src, id, tipo) {
@@ -928,8 +947,10 @@
   async function guardarTrabajo(callado) {
     const limpios = items.filter((it) => String(it.nombre || '').trim()).map((it) => Object.assign({ nombre: String(it.nombre).trim().slice(0, 100), cant: Math.max(+it.cant || 1, 0), precio: Math.max(Math.round(+it.precio || 0), 0) },
       APROB[it.aprob] ? { aprob: it.aprob } : {}, /^[0-9a-f-]{36}$/.test(it.foto || '') ? { foto: it.foto } : {}));
+    const txt = trabajoTxt();
     try {
       await rpc('taller_trabajo', { p_id: detalle.id, p_items: limpios, p_diagnostico: $('dDiag').value, p_notas: $('dNotas').value, p_mecanico: $('dMec').value || null, p_proxima: $('dProx').value || null });
+      trabajoBase = txt;
       if (!callado) toast('💾 Guardado');
     } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); toast(e.message); throw e; }
   }
@@ -1429,7 +1450,7 @@
     z.querySelector('#kF').onchange = (e) => { cajaF = e.target.value || null; verCaja(); };
     z.querySelector('#kVender').onclick = () => ventaMostrador(verCaja);
     const cp = z.querySelector('#kCopiar');
-    if (cp) cp.onclick = () => navigator.clipboard.writeText('🧾 Cierre ' + P.taller.nombre + ' · ' + App.fCorta(c.fecha) + '\n' + CAJA_M.map((x) => x[1] + ': ' + plata(m[x[0]])).join('\n') + '\nTotal: ' + plata(m.total) + ' (' + m.n + ' cobros)').then(() => toast('📋 Cierre copiado'));
+    if (cp) cp.onclick = () => copiar('🧾 Cierre ' + P.taller.nombre + ' · ' + App.fCorta(c.fecha) + '\n' + CAJA_M.map((x) => x[1] + ': ' + plata(m[x[0]])).join('\n') + '\nTotal: ' + plata(m.total) + ' (' + m.n + ' cobros)', '📋 Cierre copiado');
     z.onclick = async (e) => {
       const st = e.target.closest('[data-m2]'); if (st) { abrirSec(st.dataset.m2); return; }
       const cb = e.target.closest('[data-cobrar]'); if (cb) { cobrarOrden(cb.dataset.cobrar, verCaja, +cb.dataset.monto); return; }
@@ -1460,10 +1481,10 @@
       '<p class="sub">Emítela en la app o el sitio del SII (gratis) y anota aquí su número: queda en el cierre y en el comprobante.</p>' +
       '<div class="btns"><button type="button" class="alt" id="boC">🧾 Comprobante</button><button type="button" id="boG">💾 Guardar N°</button></div>');
     if (d.querySelector('#boE')) d.querySelector('#boE').onclick = async (ev) => {
-      ev.currentTarget.disabled = true;
-      try { const x = await B.emitir(rpc, 'taller_caja_boleta_sii', { p_id: k.id }, { monto: plata(k.total) }); if (!x) { ev.currentTarget.disabled = false; return; }
-        if (x.ok) { d.close(); toast('🧾 Boleta N° ' + x.folio + ' emitida'); verCaja(); } else { toast('⚠️ ' + x.error); ev.currentTarget.disabled = false; } }
-      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); ev.currentTarget.disabled = false; }
+      const b = ev.currentTarget; b.disabled = true;  // G226: después de esperar, currentTarget ya no existe
+      try { const x = await B.emitir(rpc, 'taller_caja_boleta_sii', { p_id: k.id }, { monto: plata(k.total) }); if (!x) { b.disabled = false; return; }
+        if (x.ok) { d.close(); toast('🧾 Boleta N° ' + x.folio + ' emitida'); verCaja(); } else { toast('⚠️ ' + x.error); b.disabled = false; } }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); b.disabled = false; }
     };
     d.querySelector('#boG').onclick = async () => {
       try { const x = await rpc('taller_caja_boleta', { p_id: k.id, p_folio: d.querySelector('#boF').value }); k.boleta = x.boleta; d.close(); toast(x.boleta ? '🧾 Boleta N° ' + x.boleta + ' anotada' : 'N° de boleta quitado'); verCaja(); }
@@ -1495,10 +1516,11 @@
         let m = v.medio;
         if (m === 'tap') { const T = await cargarTap(), r = T && await T.cobrar(v.total, { titulo: 'Venta de mostrador' }); if (!T) throw new Error('Sin conexión: intenta de nuevo'); if (!r) return false; m = 'tarjeta'; }
         const its = v.items.map((it) => ({ nombre: String(it.nombre).trim().slice(0, 100), cant: Math.max(+it.cant || 1, 1), precio: Math.max(Math.round(+it.precio || 0), 0) }));
-        const id = await rpc('taller_caja_vender', { p_items: its, p_medio: m, p_nombre: v.cliente });
-        return { id, m, its };
+        try { return { id: await rpc('taller_caja_vender', { p_items: its, p_medio: m, p_nombre: v.cliente }), m, its }; }
+        catch (e) { if (e.cola) return { cola: true }; throw e; }  // G226: ya quedó anotada: la venta se limpia (si no, se cobraba 2 veces)
       },
       alCobrar: (v, r) => {
+        if (r.cola) { toast('Guardado sin internet ⏳ Se subirá solo.' + (v.vuelto ? ' · vuelto ' + plata(v.vuelto) : '')); return; }
         if (ST) cargarStock().then(() => V.pintar()).catch(() => {});
         toast('✅ Venta cobrada ' + plata(v.total) + ' · ' + medioDe(r.m) + (v.vuelto ? ' · vuelto ' + plata(v.vuelto) : ''));
         const pie = V.pie('<button type="button" class="cfx-vt-s" data-comp style="min-height:46px;border-radius:12px;font-weight:700">🧾 Comprobante de la venta</button>');
@@ -1600,8 +1622,9 @@
     body().onclick = async (e) => {
       const m = e.target.closest('[data-mas]');
       if (m) {
-        try { await rpc('taller_stock_sumar', { p: { [m.dataset.mas]: +m.dataset.n } }); const x = s.repuestos.find((r) => r.id === m.dataset.mas); x.stock = Math.max(x.stock + +m.dataset.n, 0); pintar(); }
-        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
+        const listo = () => { const x = s.repuestos.find((r) => r.id === m.dataset.mas); x.stock = Math.max(x.stock + +m.dataset.n, 0); pintar(); };
+        try { await rpc('taller_stock_sumar', { p: { [m.dataset.mas]: +m.dataset.n } }); listo(); }
+        catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); if (err.cola) listo(); toast(err.message); }  // G226: sin internet el número también cambia (parecía que no y se sumaba de nuevo)
         return;
       }
       const ed = e.target.closest('[data-ed]'); if (ed) { editarRepuesto(s.repuestos.find((r) => r.id === ed.dataset.ed)); return; }
@@ -1638,7 +1661,8 @@
     d.querySelector('#rN').oninput = () => { const pf = window.CFX_FABRICA && CFX_FABRICA.precio(d.querySelector('#rN').value); if (pf && !+d.querySelector('#rP').value) d.querySelector('#rP').value = pf; };
     d.querySelector('#rG').onclick = async () => {
       try {
-        await rpc('taller_repuesto_guardar', { p: { id: x ? x.id : null, nombre: d.querySelector('#rN').value, precio: App.numero(d.querySelector('#rP').value), stock: App.numero(d.querySelector('#rS').value),
+        await rpc('taller_repuesto_guardar', { p: { id: x ? x.id : null, nombre: d.querySelector('#rN').value, precio: App.numero(d.querySelector('#rP').value),
+          stock: x && App.numero(d.querySelector('#rS').value) === +x.stock ? undefined : App.numero(d.querySelector('#rS').value),  // G226: sin tocarlo no se manda (borraba lo vendido mientras la ventana estaba abierta)
           minimo: App.numero(d.querySelector('#rM').value), proveedor_id: d.querySelector('#rV').value || null,
           tienda: d.querySelector('#rT').checked, tipo: d.querySelector('#rTp').value, descripcion: d.querySelector('#rDe').value, foto: foto === undefined ? undefined : foto || '' } });
         d.close(); toast('💾 Guardado'); verStock();
@@ -1689,7 +1713,7 @@
       }).join('') + '<div class="btns"><button class="ghost" data-cerrar>Cerrar</button></div>');
     d.onclick = async (e) => {
       const c = e.target.closest('[data-copiar]');
-      if (c) { navigator.clipboard.writeText(texto(grupos[c.dataset.copiar])).then(() => toast('📋 Pedido copiado')); return; }
+      if (c) { copiar(texto(grupos[c.dataset.copiar]), '📋 Pedido copiado'); return; }
       const ll = e.target.closest('[data-llego]'); if (!ll) return;
       const l = grupos[ll.dataset.llego], p = {}; l.forEach((x) => { p[x.id] = cantPedir(x); });
       try { await rpc('taller_stock_sumar', { p }); toast('📥 Stock sumado'); d.close(); await cargarPanel(); verStock(); } catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'taller'); toast(err.message); }
@@ -1837,7 +1861,7 @@
       v('#tiRes').innerHTML = '<div class="aviso ok"><div class="grow"><div>🏷️ Se vende en <b>' + plata(r.venta) + '</b></div><div style="font-size:1.25em;margin:4px 0">🔄 Ofrécele <b id="tiOf">' + plata(r.oferta) + '</b></div>' +
         '<div class="sub">Ganas ~' + plata(r.gana) + ' al revenderla (ya restados los arreglos).</div></div></div>' +
         '<div class="btns"><button class="ghost" type="button" id="tiCop">📋 Copiar oferta</button>' + (tiene('certificadas') ? '<button type="button" id="tiUs">🏷️ Pasar a usadas</button>' : '') + '</div>';
-      v('#tiCop').onclick = () => navigator.clipboard.writeText(txt).then(() => toast('📋 Oferta copiada'));
+      v('#tiCop').onclick = () => copiar(txt, '📋 Oferta copiada');
       const u = v('#tiUs'); if (u) u.onclick = () => editarUsada(null, { titulo: v('#tiT').value.trim(), anio: App.numero(v('#tiA').value) || null, precio: r.venta, nota: 'Recibida en parte de pago.' });
     };
     b.querySelectorAll('input').forEach((i) => { i.oninput = calc; }); v('#tiE').onchange = calc;  // sin onchange en inputs: al salir del campo repintaba y se perdía el toque

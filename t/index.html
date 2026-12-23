@@ -136,7 +136,7 @@
   if (!slug) { $('cargando').textContent = 'Enlace no válido. Pídele al taller su enlace.'; return; }
   const [pub] = await Promise.all([App.cargarPublica()]);
   let t;
-  try { t = await App.rpc('taller_publico', { p_slug: slug }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('cargando').textContent = '⚠️ ' + e.message; return; }
+  try { t = await App.insistir(() => App.rpc('taller_publico', { p_slug: slug }), $('cargando')); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   if (!t) { $('cargando').textContent = 'Este taller no está disponible.'; return; }
   let yo = null;
   try { yo = await App.refrescar(); } catch (e) { yo = null; }
@@ -283,23 +283,25 @@
   };
 
   // 2) Día y hora
-  let dia = null, hora = null;
+  let dia = null, hora = null, turno = 0;  // G226 turno: la respuesta atrasada de otro servicio o de otro día no se pinta en este
   async function cargarDias() {
-    dia = null; hora = null; $('horas').innerHTML = '';
+    const yo_ = ++turno; dia = null; hora = null; $('horas').innerHTML = '';
     $('dias').innerHTML = '<span class="muted">Buscando días…</span>';
     let ds = [];
-    try { ds = await App.rpc('dias_libres', { p_taller: t.id, p_min: mins }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('dias').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
+    try { ds = await App.insistir(() => (yo_ === turno ? App.rpc('dias_libres', { p_taller: t.id, p_min: mins }) : []), $('dias')); } catch (e) { if (yo_ !== turno) return; window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('dias').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
+    if (yo_ !== turno) return;
     $('dias').innerHTML = ds.length ? ds.map((f) => '<button type="button" data-f="' + f + '">' + App.DIAS[App.fechaDe(f).getDay()] + '<b>' + App.fechaDe(f).getDate() + '</b>' +
       App.fechaDe(f).toLocaleDateString('es-CL', { month: 'short' }) + '</button>').join('') : '<span class="muted">No quedan horas disponibles. Escríbele al taller.</span>';
     if (ds.length) elegirDia(ds[0]);
   }
   $('dias').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) elegirDia(b.dataset.f); };
   async function elegirDia(f) {
-    dia = f; hora = null;
+    const yo_ = ++turno; dia = f; hora = null; $('entrega').classList.add('hidden');
     $('dias').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.f === f));
     $('horas').innerHTML = '<span class="muted">Buscando horas…</span>';
     let hs = [];
-    try { hs = await App.rpc('horas_libres', { p_taller: t.id, p_fecha: f, p_min: mins }); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('horas').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
+    try { hs = await App.rpc('horas_libres', { p_taller: t.id, p_fecha: f, p_min: mins }); } catch (e) { if (yo_ !== turno) return; window.CFX_ERRORES && CFX_ERRORES.falla(e, 't'); $('horas').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
+    if (yo_ !== turno) return;
     $('horas').innerHTML = hs.length ? hs.map((h) => '<button type="button" data-h="' + h + '"' + (vip(f, h) ? ' class="vip' + (cerrada(f, h) ? ' lock' : '') + '"' : '') + '>' +
       (vip(f, h) ? (cerrada(f, h) ? '🔒 ' : '⭐ ') : '') + h + '</button>').join('') : '<span class="muted" style="grid-column:1/-1">Sin horas este día.</span>';
     const hayVip = hs.some((h) => vip(f, h));
@@ -323,19 +325,20 @@
     hora = b.dataset.h;
     $('horas').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     $('entrega').classList.add('hidden');
+    const cual = dia + hora;
     if (t.capacidad_dia > 0) App.rpc('entrega_estimada', { p_taller: t.id, p_fecha: dia, p_hora: hora }).then((d) => {
-      if (d) { $('entrega').innerHTML = '<span>📦 Dejas tu bici el ' + App.fLarga(dia) + ' a las ' + hora + ' · <b>entrega estimada: ' + App.fLarga(d) + '</b></span>'; $('entrega').classList.remove('hidden'); }
+      if (d && cual === dia + hora) { $('entrega').innerHTML = '<span>📦 Dejas tu bici el ' + App.fLarga(dia) + ' a las ' + hora + ' · <b>entrega estimada: ' + App.fLarga(d) + '</b></span>'; $('entrega').classList.remove('hidden'); }
     }).catch(() => {});
   };
   if (t.reservas_online) cargarDias();
   // G59g 🧩 🚐 Mecánico a domicilio: si el taller lo ofrece, el cliente pone su dirección (+ recargo de la visita).
   let dom = null;
-  try { dom = await App.rpc('domicilio_info', { p_taller: t.id }); } catch (e) { dom = null; }
-  if (dom) {
+  App.rpc('domicilio_info', { p_taller: t.id }).then((x) => {  // G226: sin esperarla (con mala señal "Reservar" quedaba sin hacer nada)
+    dom = x; if (!dom) return;
     $('fDom').classList.remove('hidden');
     $('fDomTxt').textContent = '🏠 Que vengan a mi casa' + (dom.recargo ? ' (+' + plata(dom.recargo) + ' la visita)' : '') + (dom.zona ? ' · ' + dom.zona : '');
     $('fDomSi').onchange = () => $('fDomCampos').classList.toggle('hidden', !$('fDomSi').checked);
-  }
+  }).catch(() => {});
 
   // 3) Reservar
   $('bReservar').onclick = async () => {
@@ -351,8 +354,14 @@
         p_telefono: $('fTel').value, p_email: $('fEmail').value, p_bici: $('fBici').value, p_nota: $('fNota').value,
         p_extras: Array.from($('servs').querySelectorAll('[data-x]:checked')).map((i) => i.dataset.x) });
       if (!r.ok) throw new Error(r.error);
-      if (aCasa) { try { await App.rpc('reserva_domicilio', { p_token: r.token, p: { direccion: $('fDir').value, comuna: $('fCom').value, ref: $('fRef').value } }); } catch (e) { /* la reserva ya quedó: la dirección se puede dar por WhatsApp */ } }
+      let sinDir = false;
+      if (aCasa) { const guardar = () => App.rpc('reserva_domicilio', { p_token: r.token, p: { direccion: $('fDir').value, comuna: $('fCom').value, ref: $('fRef').value } }); try { await guardar(); } catch (e) { try { await guardar(); } catch (e2) { sinDir = true; } } }
       try { const l = JSON.parse(localStorage.getItem('bt:reservas') || '[]'); l.unshift(r.token); localStorage.setItem('bt:reservas', JSON.stringify(l.slice(0, 20))); } catch (e) { /* sin espacio */ }
+      if (sinDir) {  // G226: la reserva ya quedó, pero sin la dirección: se dice (antes nadie se enteraba)
+        const d = App.modal('<h2>🏠 Falta tu dirección</h2><p>Tu hora quedó tomada, pero no pudimos guardar tu dirección. Escríbesela al taller por WhatsApp.</p><div class="btns">' +
+          (t.telefono ? '<a class="btn alt" target="_blank" rel="noopener" href="' + esc(App.wa(t.telefono, 'Hola ' + t.nombre + ' 👋 Reservé a domicilio para el ' + App.fLarga(dia) + ' a las ' + hora + '. Mi dirección es: ' + [$('fDir').value, $('fCom').value, $('fRef').value].filter(Boolean).join(', '))) + '">📲 Enviar por WhatsApp</a>' : '') + '<button data-cerrar>Ver mi reserva</button></div>');
+        await new Promise((ok) => d.addEventListener('close', ok, { once: true }));
+      }
       location.href = '../r/?t=' + r.token;
     } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 't');
       $('fErr').textContent = e.message; b.disabled = false; b.textContent = 'Reservar';
@@ -360,6 +369,7 @@
     }
   };
 
+  addEventListener('pageshow', (e) => { if (e.persisted) { $('bReservar').disabled = false; $('bReservar').textContent = 'Reservar'; if (dia) elegirDia(dia); } });  // G226: al volver atrás el botón quedaba en "Reservando…"
   // Crear cuenta (queda asociada a este taller)
   $('bRegistro').onclick = async () => {
     const b = $('bRegistro'); $('rErr').textContent = '';

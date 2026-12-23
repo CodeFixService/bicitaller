@@ -59,12 +59,14 @@
       : '<div class="aviso"><div class="grow">⭐ Con <b>' + esc(App.txt('premium_cliente_titulo') || 'Cliente Premium') + '</b> reservas con tu cuenta en cualquier taller y tienes horas exclusivas. ' +
         'Sin Premium igual puedes reservar como invitado.</div><a class="btn small gold" href="../cliente/#plan">Ver</a></div>';
   }
-  let desde = 0, datos = [], t0;
+  let desde = 0, datos = [], t0, turno = 0;
   async function buscar(mas) {
+    const yo_ = ++turno;  // G226: la respuesta atrasada de otra búsqueda (o un segundo toque en "Ver más") no se mezcla con esta
     if (!mas) { desde = 0; datos = []; }
     let r;
-    try { r = await App.rpc('directorio', { p_comuna: $('comuna').value || null, p_q: $('q').value.trim() || null, p_desde: desde }); }
-    catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'd'); $('lista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    try { const pedir = () => (yo_ === turno ? App.rpc('directorio', { p_comuna: $('comuna').value || null, p_q: $('q').value.trim() || null, p_desde: desde }) : null); r = await (mas ? pedir() : App.insistir(pedir, $('lista'))); }
+    catch (e) { if (yo_ !== turno) return; window.CFX_ERRORES && CFX_ERRORES.falla(e, 'd'); if (mas) { App.toast(e.message); return; } $('lista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
+    if (yo_ !== turno) return;
     if ($('comuna').options.length === 1) $('comuna').innerHTML += r.comunas.map((c) => '<option>' + esc(c) + '</option>').join('');
     datos = datos.concat(r.talleres); desde = datos.length;
     $('total').textContent = r.total ? r.total + ' taller' + (r.total === 1 ? '' : 'es') : '';

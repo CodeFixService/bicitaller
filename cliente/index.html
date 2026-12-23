@@ -166,7 +166,7 @@
   }
 
   const ver = App.pestanas((v) => { if (v === 'plan') verPlan(); if (v === 'mensajes') App.ofrecerPush($('mPush')); if (v === 'inicio' || v === 'historial') cargar().catch(() => {}); });
-  try { await cargar(); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'cliente'); $('cargando').textContent = '⚠️ ' + e.message; return; }
+  try { await App.insistir(cargar, $('cargando')); } catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'cliente'); $('cargando').textContent = '⚠️ ' + e.message; return; }
   $('cargando').classList.add('hidden');
   const h = location.hash.slice(1);
   const ir = ['inicio', 'historial', 'mensajes', 'plan', 'cuenta'].includes(h) ? h : 'inicio';
@@ -194,8 +194,9 @@
       '<div class="row"><div><label for="nbC">Color</label><input id="nbC" maxlength="40"></div><div><label for="nbS">Nº de serie</label><input id="nbS" maxlength="60" placeholder="Bajo el pedalier"></div></div>' +
       '<div class="btns"><button type="button" class="ghost" data-cerrar>Cancelar</button><button type="button" id="nbG">💾 Registrar</button></div>');
     d.querySelector('#nbG').onclick = async () => {
+      const bt = d.querySelector('#nbG'); if (bt.disabled) return; bt.disabled = true;
       try { await rpc('cliente_bici_guardar', { p: { bici: d.querySelector('#nbB').value, color: d.querySelector('#nbC').value, serie: d.querySelector('#nbS').value } }); d.close(); App.toast('🚲 Bici registrada: imprime su QR'); pintarBicis(); }
-      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'cliente'); App.toast(err.message); }
+      catch (err) { window.CFX_ERRORES && CFX_ERRORES.falla(err, 'cliente'); App.toast(err.message); if (err.cola) d.close(); bt.disabled = false; }  // G226: sin internet ya quedó anotada; con la ventana abierta se anotaba 2 veces
     };
   };
   $('mBici').onclick = () => $('bNuevaBici').click();
