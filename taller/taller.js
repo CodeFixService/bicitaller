@@ -654,9 +654,8 @@
       '<div class="btns">' + (r.telefono ? '<a class="btn small alt" target="_blank" rel="noopener" href="' + App.wa(r.telefono, 'Hola ' + r.nombre.split(' ')[0] + ' 👋 Te escribimos de ' + P.taller.nombre + ': ' +
         (msgCliente || '') + '\nTu reserva: ' + link + (r.tiene_codigo && conCodigo ? ' (ahí está tu 🔑 código para retirar)' : '')) + '">📲 WhatsApp</a>' : '') +
       (r.cliente_id ? '<button class="small ghost" id="dChat" type="button">💬 Chat</button>' : '') +  // G128 b: chat de la reserva (el mismo de Mensajes)
-      '<button class="small ghost" id="dLink">🔗 Enlace del cliente</button>' + (r.telefono && (tiene('puntos') || P.venta) ? '<button class="small ghost" id="dPts" type="button">🎟️ Puntos</button>' : '') + (tiene('domicilio') && !['completada', 'rechazada', 'expirada', 'cancelada', 'no_asistio'].includes(r.estado) ? '<button class="small ghost" id="dDom" type="button">🚐 ' + (r.domicilio ? 'Domicilio' : 'A domicilio') + '</button>' : '') + (tiene('pasaporte') ? '<button class="small ghost" id="dPas">🪪 Pasaporte</button>' : P.venta && r.bici ? '<button class="small ghost" type="button" data-sin-atras data-ofrecer="pasaporte">🪪 Pasaporte</button>' : '') + (r.estado === 'completada' && r.telefono && tiene('resenas') && P.taller.google_resenas ? '<a class="btn small ghost" id="dGoo" target="_blank" rel="noopener" href="' + esc(App.wa(r.telefono, 'Hola ' + String(r.nombre || '').split(' ')[0] + ' 👋 Gracias por confiar en ' + P.taller.nombre + ' 🚲 ¿Nos ayudas con una reseña en Google? Es 1 minuto: ' + P.taller.google_resenas)) + '">⭐ Pedir reseña</a>' : '') + (['lista', 'completada'].includes(r.estado) ? (tiene('garantias') ? '<button class="small ghost" id="dGar" type="button">🛡️ Garantía</button>' : P.venta ? '<button class="small ghost" type="button" data-sin-atras data-ofrecer="garantias">🛡️ Garantía</button>' : '') : '') + (r.tiene_comprobante ? '<button class="small ghost" data-comp="' + r.id + '">👁️ Comprobante</button>' : '') + '</div>' +
+      '<button class="small ghost" id="dLink">🔗 Enlace del cliente</button>' + (r.telefono && tiene('puntos') ? '<button class="small ghost" id="dPts" type="button">🎟️ Puntos</button>' : '') + (tiene('domicilio') && !['completada', 'rechazada', 'expirada', 'cancelada', 'no_asistio'].includes(r.estado) ? '<button class="small ghost" id="dDom" type="button">🚐 ' + (r.domicilio ? 'Domicilio' : 'A domicilio') + '</button>' : '') + (tiene('pasaporte') ? '<button class="small ghost" id="dPas">🪪 Pasaporte</button>' : '') + (r.estado === 'completada' && r.telefono && tiene('resenas') && P.taller.google_resenas ? '<a class="btn small ghost" id="dGoo" target="_blank" rel="noopener" href="' + esc(App.wa(r.telefono, 'Hola ' + String(r.nombre || '').split(' ')[0] + ' 👋 Gracias por confiar en ' + P.taller.nombre + ' 🚲 ¿Nos ayudas con una reseña en Google? Es 1 minuto: ' + P.taller.google_resenas)) + '">⭐ Pedir reseña</a>' : '') + (['lista', 'completada'].includes(r.estado) ? (tiene('garantias') ? '<button class="small ghost" id="dGar" type="button">🛡️ Garantía</button>' : P.venta ? '<button class="small ghost" type="button" data-sin-atras data-ofrecer="garantias">🛡️ Garantía</button>' : '') : '') + (r.tiene_comprobante ? '<button class="small ghost" data-comp="' + r.id + '">👁️ Comprobante</button>' : '') + '</div>' +
       (r.estado === 'en_revision' ? botonesRevisar(r) : '') +
-      (r.estado === 'lista' && !tiene('aviso_lista') && P.venta ? '<div class="aviso" style="margin-top:12px"><div class="grow">🔔 Avísale solo con el total y el link, y recuérdale si no la retira.</div><button class="small" type="button" data-sin-atras data-ofrecer="aviso_lista">🧩 Ver</button></div>' : '') +
       (r.abono_estado === 'devolver' ? '<div class="aviso warn" style="margin-top:12px"><div class="grow">Devuelve el abono de ' + plata(r.abono_monto) + ' al cliente.</div><button class="small okb" data-devuelto="' + r.id + '">✓ Ya lo devolví</button></div>' : '') +
       '</div>' +
       (tiene('ficha') ? '<div id="dFicha" style="margin-top:12px"></div>' : '') +  // G209 d 📋 ficha técnica (núcleo)
@@ -971,7 +970,7 @@
   // G196 #8 🚲 Las bicis de un cliente: ＋ recibir una (orden nueva con todo relleno) · ⏰ su recordatorio (#11).
   async function clienteBicis(c) {
     const d = modal('<h2>🚲 Bicis de ' + esc(c.nombre || 'cliente') + '</h2><p class="sub" style="margin-top:0">Quedan guardadas solas con cada ingreso. Toca una para recibirla de nuevo.</p><div id="cbL"><p class="empty">Cargando…</p></div>' +
-      '<div class="btns"><button class="ghost" data-cerrar>Cerrar</button><button class="alt" id="cbRec" type="button">⏰ Recordatorio</button>' + (tiene('puntos') || P.venta ? '<button class="alt" id="cbPts" type="button">🎟️ Puntos</button>' : '') + '<button id="cbOtra" type="button">＋ Otra bici</button></div>');
+      '<div class="btns"><button class="ghost" data-cerrar>Cerrar</button><button class="alt" id="cbRec" type="button">⏰ Recordatorio</button>' + (tiene('puntos') ? '<button class="alt" id="cbPts" type="button">🎟️ Puntos</button>' : '') + '<button id="cbOtra" type="button">＋ Otra bici</button></div>');
     let bs = [];
     try { const x = ((await rpc('taller_cliente_bicis', { p_q: c.telefono })) || []).find((k) => k.tel_norm === c.tel_norm) || {}; bs = x.bicis || []; }
     catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); d.querySelector('#cbL').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
@@ -1013,9 +1012,9 @@
   const GRUPO = { chat: 'Tu taller', compartir: 'Tu taller', perfil: 'Tu taller', misredes: 'Tu taller', horario: 'Tu taller', servicios: 'Tu taller', abono: 'Tu taller', promos: 'Tu taller', promoapp: 'Ventas y clientes', estudio: 'Ventas y clientes', recurrentes: 'Ventas y clientes', equipo: 'Tu taller', stock: 'Tu taller', ordenes: 'Ventas y clientes', caja: 'Ventas y clientes', boleta: 'Ventas y clientes', usadas: 'Ventas y clientes', tradein: 'Ventas y clientes', pasaporte: 'Ventas y clientes', domicilio: 'Tu taller', garantias: 'Ventas y clientes', planes: 'Ventas y clientes', ficha: 'Tu taller', tallas: 'Ventas y clientes', arriendos: 'Ventas y clientes', ofertas: 'Ventas y clientes',
     stats: 'Ventas y clientes', recordar: 'Ventas y clientes', puntos: 'Ventas y clientes', plan: 'Tu plan', modulos: 'Tu plan', cuenta: 'Configuración' };
   const K2 = { plan: 'premium', cuenta: 'micuenta', chat: 'mensajes' };
-  const ICO = { chat: '💬', compartir: '📣', perfil: '🏪', misredes: '📱', horario: '⏰', servicios: '🛠️', abono: '💳', promos: '🏷️', promoapp: '📣', estudio: '🎬', recurrentes: '🔁', plan: '⭐', equipo: '👥', stats: '📊', recordar: '🔔', modulos: '🧩', stock: '📦', ordenes: '🧾', caja: '💵', boleta: '🧾', usadas: '🏷️', tradein: '🔄', pasaporte: '🪪', domicilio: '🚐', garantias: '🛡️', planes: '🔁', ficha: '📋', tallas: '📏', arriendos: '📅', ofertas: '💬', puntos: '🎟️', cuenta: '👤' };
+  const ICO = { chat: '💬', compartir: '📣', perfil: '🏪', misredes: '📱', horario: '⏰', servicios: '🛠️', abono: '💳', promos: '🏷️', promoapp: '📣', estudio: '🎬', recurrentes: '🔁', plan: '⭐', equipo: '👥', stats: '📊', recordar: '🔔', modulos: '🛒', stock: '📦', ordenes: '🧾', caja: '💵', boleta: '🧾', usadas: '🏷️', tradein: '🔄', pasaporte: '🪪', domicilio: '🚐', garantias: '🛡️', planes: '🔁', ficha: '📋', tallas: '📏', arriendos: '📅', ofertas: '💬', puntos: '🎟️', cuenta: '👤' };
   let hojaMas = null;
-  // G215 🔒: en el ☰ Más del dueño, lo que no tiene encendido va con candado a la pestaña "Apagados"; al encenderlo vuelve solo a su categoría.
+  // G215 🔒: en el ☰ Más del dueño, lo que no tiene encendido no sale (G229): si se vende está en 🛒 Adquirir módulos; al encenderlo aparece solo en su categoría.
   const MODM = { stock: 'stock', usadas: 'certificadas', tradein: 'tradein', pasaporte: 'pasaporte', domicilio: 'domicilio', garantias: 'garantias', planes: 'plan_mant', ficha: 'ficha', tallas: 'tallas',
     arriendos: 'arriendos', ofertas: 'ofertas', puntos: 'puntos', promoapp: 'promos', estudio: 'estudio', recurrentes: 'suscripciones' };
   const trae = (k) => { const v = ((P.plan || {}).limites || {})[k]; return v === true || v === 'true' || +v > 0; };
@@ -1055,7 +1054,7 @@
         const t = b.textContent.replace(/\d+$/, '').replace(/^[^\p{L}]+/u, '').trim();
         return { k: K2[b.dataset.m] || b.dataset.m, ico: ICO[b.dataset.m] || '•', t: b.dataset.m === 'cuenta' ? 'Mi cuenta' : t, d: b.dataset.m === 'cuenta' ? 'Identidad, respaldo y soporte' : '', grupo: GRUPO[b.dataset.m] || 'Tu taller', accion: () => abrirSec(b.dataset.m), ...candado(b.dataset.m) };
       });
-      window.CFX_MENU.montar($('mBody'), L, { perfil: { alGuardar: () => { Object.assign(yo, App.cuenta); } }, categorias: true, pro: P.dueno ? undefined : false, nombres: { negocio: 'Tu taller' } });  // G207 🗂️ categorías universales
+      window.CFX_MENU.montar($('mBody'), L, { perfil: { alGuardar: () => { Object.assign(yo, App.cuenta); } }, categorias: true, pro: P.dueno ? undefined : false });  // G229 🗂️ 3 categorías universales
     }
     if (m) abrirSec(m);
   }
@@ -1101,10 +1100,9 @@
       (P.premium ? ' (⭐ como Premium sales primero)' : ' (los Premium salen primero)') + '</label>' +
       '<div class="btns"><button id="pGuardar">💾 Guardar perfil</button></div><p class="err" id="pErr"></p></div>' +
       // G74c ⭐ Reseñas en Google (módulo): el link se le muestra al cliente que califica con 4-5 ★.
-      '<div class="card" id="pGoo"><h2>⭐ Reseñas en Google</h2><p class="sub" style="margin-top:0">Al cliente que te pone 4 o 5 ★ le pedimos su reseña en Google: más gente te encuentra en Maps.</p>' +
-      (tiene('resenas') ? '<label for="pGLink">Link para dejar reseña</label><input id="pGLink" inputmode="url" maxlength="300" placeholder="https://g.page/r/…/review" value="' + esc(t.google_resenas || '') + '">' +
-        '<p class="sub">Dónde está: Google Maps → tu taller → <b>Pedir reseñas</b> → Copiar link.</p><div class="btns"><button id="pGGuardar" type="button">💾 Guardar link</button></div><p class="err" id="pGErr"></p>'
-        : '<div class="btns"><button type="button" data-sin-atras data-ofrecer="resenas">🧩 Ver el módulo</button></div>') + '</div>';  // G198 #12
+      (!tiene('resenas') ? '' : '<div class="card" id="pGoo"><h2>⭐ Reseñas en Google</h2><p class="sub" style="margin-top:0">Al cliente que te pone 4 o 5 ★ le pedimos su reseña en Google: más gente te encuentra en Maps.</p>' +
+      '<label for="pGLink">Link para dejar reseña</label><input id="pGLink" inputmode="url" maxlength="300" placeholder="https://g.page/r/…/review" value="' + esc(t.google_resenas || '') + '">' +
+        '<p class="sub">Dónde está: Google Maps → tu taller → <b>Pedir reseñas</b> → Copiar link.</p><div class="btns"><button id="pGGuardar" type="button">💾 Guardar link</button></div><p class="err" id="pGErr"></p></div>');  // G229: sin el módulo no sale (se compra en 🛒 Adquirir módulos)
     const prev = () => {
       App.pintarLogo($('pLogo'), { logo, icono });
       $('pLogo').style.backgroundColor = color;
@@ -1351,7 +1349,7 @@
   // Plan: precios y pago comunes a las 6 apps (núcleo: cfx_pago_estado y pagos.js; se editan en el Centro de Mando → Pagos).
   // G59 🧩 Tienda de módulos del taller (núcleo: modulos.js). Premium paga -20 %; los módulos no vienen en Premium.
   function verModulos() {
-    body().innerHTML = '<div class="card"><p class="sub" style="margin-top:0">Suma solo lo que tu taller necesita. Toca ▶️ Probar para ver cómo funciona.</p><div id="modZona"></div></div>';
+    body().innerHTML = '<div class="card"><p class="sub" style="margin-top:0">Elige un combo o suma solo lo que tu taller necesita. Toca ▶️ Ver demo para ver cómo funciona.</p><div id="modZona"></div></div>';
     window.CFX_MODULOS_TIENDA.montar($('modZona'), { rpc, alCambiar: recargar }).cargar();
   }
 
@@ -1420,7 +1418,7 @@
     catch (e) { window.CFX_ERRORES && CFX_ERRORES.falla(e, 'taller'); body().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     const m = c.medios, esHoy = c.fecha === c.hoy;
     body().innerHTML = '<div class="card"><h2>🛒 Venta de mostrador</h2><p class="sub" style="margin-top:0">Vende repuestos y accesorios sin orden. ' + (ST ? 'Baja el 📦 stock solo.' : '') + '</p>' +
-        '<div class="btns" style="margin-top:0"><button type="button" id="kVender">＋ Nueva venta</button>' + (ST ? '<button class="ghost" type="button" data-m2="stock">📦 Ver stock</button>' : P.venta ? '<button class="ghost" type="button" data-sin-atras data-ofrecer="stock">📦 Controlar stock</button>' : '') + '</div></div>' +
+        '<div class="btns" style="margin-top:0"><button type="button" id="kVender">＋ Nueva venta</button>' + (ST ? '<button class="ghost" type="button" data-m2="stock">📦 Ver stock</button>' : '') + '</div></div>' +
       (c.por_cobrar.length ? '<div class="card"><h2>💵 Por cobrar <span class="pill warn">' + c.por_cobrar.length + '</span></h2><ul class="list">' + c.por_cobrar.map((r) =>
         '<li><div class="grow"><b>' + esc(r.nombre) + '</b><div class="sub">' + (r.bici ? '🚲 ' + esc(r.bici) + ' · ' : '') + (r.estado === 'lista' ? '✅ Lista' : '🎉 Entregada sin cobrar') + '</div></div>' +
         '<button class="small okb" type="button" data-cobrar="' + r.id + '" data-monto="' + r.a_pagar + '">💵 ' + plata(r.a_pagar) + '</button></li>').join('') + '</ul></div>' : '') +
@@ -2236,7 +2234,7 @@
         { t: 'Equipo', n: uso.equipo, de: lim.equipo }, { t: 'Promociones activas', n: uso.promos, de: lim.promos }, { t: 'Clientes con cuenta', n: uso.clientes_cuenta, de: lim.clientes_cuenta }],
       free: { nombre: fp.nombre || 'Gratis', descripcion: fp.descripcion, beneficios: fp.beneficios },
       premium: { nombre: pp.nombre || 'Premium', descripcion: pp.descripcion, beneficios: pp.beneficios },
-      modulos: P.dueno && { alCambiar: recargar } });
+      combos: P.dueno && P.venta ? () => abrirSec('modulos') : null, modulos: P.dueno && !P.venta && { alCambiar: recargar } });  // G229: Premium se compra como combo; los módulos, en su hoja
   }
 
   // ---- Equipo

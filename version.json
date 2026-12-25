@@ -1,6 +1,6 @@
 {
-  "version": "3.134",
-  "bd": "3.13",
+  "version": "3.135",
+  "bd": "3.14",
   "funcion": "2.6",
   "notas": "🎨 Todo cuadradito: botones y tarjetas parejos, montos enteros y letra más fácil de leer. · 🚀 Más velocidad: la app abre casi al tiro cuando ya la usaste, y se actualiza con un toque cuando hay versión nueva. · 🔎 Revisión completa: abre sin internet con lo guardado, no se borra lo que estás escribiendo en una orden, y las ventas y repuestos quedan una sola vez. · 🎯 Ajuste fino: el color que eliges se queda al cambiar de bicicleta o de menú, y todo se lee mejor en pantallas chicas."
 }
