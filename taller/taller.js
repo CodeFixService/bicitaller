@@ -1017,6 +1017,7 @@
   // G215 🔒: en el ☰ Más del dueño, lo que no tiene encendido no sale (G229): si se vende está en 🛒 Adquirir módulos; al encenderlo aparece solo en su categoría.
   const MODM = { stock: 'stock', usadas: 'certificadas', tradein: 'tradein', pasaporte: 'pasaporte', domicilio: 'domicilio', garantias: 'garantias', planes: 'plan_mant', ficha: 'ficha', tallas: 'tallas',
     arriendos: 'arriendos', ofertas: 'ofertas', puntos: 'puntos', promoapp: 'promos', estudio: 'estudio', recurrentes: 'suscripciones' };
+  const MODX = { recordar: 'mantencion', promos: '-' };  // G230 🆕: promos = las promociones del taller, no el módulo 'promos' (ese es promoapp)
   const trae = (k) => { const v = ((P.plan || {}).limites || {})[k]; return v === true || v === 'true' || +v > 0; };
   const candado = (m) => (!P.dueno ? {} : MODM[m] ? (tiene(MODM[m]) ? {} : { dato: '🔒', apagado: true })
     : (m === 'stats' && !trae('estadisticas')) || (m === 'recordar' && !trae('recordatorios') && !tiene('mantencion')) ? { dato: '🔒 PRO', apagado: true } : {});
@@ -1052,7 +1053,7 @@
       $('mBody').innerHTML = '';
       const L = [...$('mSeg').querySelectorAll('button[data-m]:not(.hidden)')].map((b) => {
         const t = b.textContent.replace(/\d+$/, '').replace(/^[^\p{L}]+/u, '').trim();
-        return { k: K2[b.dataset.m] || b.dataset.m, ico: ICO[b.dataset.m] || '•', t: b.dataset.m === 'cuenta' ? 'Mi cuenta' : t, d: b.dataset.m === 'cuenta' ? 'Identidad, respaldo y soporte' : '', grupo: GRUPO[b.dataset.m] || 'Tu taller', accion: () => abrirSec(b.dataset.m), ...candado(b.dataset.m) };
+        return { k: K2[b.dataset.m] || b.dataset.m, ico: ICO[b.dataset.m] || '•', t: b.dataset.m === 'cuenta' ? 'Mi cuenta' : t, d: b.dataset.m === 'cuenta' ? 'Identidad, respaldo y soporte' : '', grupo: GRUPO[b.dataset.m] || 'Tu taller', accion: () => abrirSec(b.dataset.m), modulo: MODM[b.dataset.m] || MODX[b.dataset.m], ...candado(b.dataset.m) };
       });
       window.CFX_MENU.montar($('mBody'), L, { perfil: { alGuardar: () => { Object.assign(yo, App.cuenta); } }, categorias: true, pro: P.dueno ? undefined : false });  // G229 🗂️ 3 categorías universales
     }
