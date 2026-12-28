@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#16a34a">
-<meta name="description" content="BiciTaller, de CodeFix (Chile): reservas y gestión para talleres de bicicletas. Ingresa con tu cuenta de BiciTaller.">
+<meta name="description" content="Órdenes de trabajo, fotos y reservas con abono. Tu cliente ve el estado de su bici desde un link. Parte gratis, sin tarjeta.">
 <link rel="preconnect" href="https://iwvjthcmufirbnotgixi.supabase.co" crossorigin>
-<title>BiciTaller</title>
+<title>BiciTaller · App para talleres de bicicletas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -28,6 +28,20 @@
 <script defer fetchpriority="high" src="shared/carga.js"></script>
 <script defer fetchpriority="high" src="shared/humano.js"></script>
 <script defer fetchpriority="high" src="shared/tarde.js" data-falta="pagos vitrina respaldo modulos"></script>
+<!-- >>> CFX buscadores (no editar aquí: nucleo/portada.py con sincronizar.py) -->
+<link rel="canonical" href="https://bicitaller.codefixservice.workers.dev/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_CL">
+<meta property="og:site_name" content="BiciTaller">
+<meta property="og:url" content="https://bicitaller.codefixservice.workers.dev/">
+<meta property="og:title" content="BiciTaller · App para talleres de bicicletas">
+<meta property="og:description" content="Órdenes de trabajo, fotos y reservas con abono. Tu cliente ve el estado de su bici desde un link. Parte gratis, sin tarjeta.">
+<meta property="og:image" content="https://bicitaller.codefixservice.workers.dev/icons/compartir.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"BiciTaller","url":"https://bicitaller.codefixservice.workers.dev/","description":"Órdenes de trabajo, fotos y reservas con abono. Tu cliente ve el estado de su bici desde un link. Parte gratis, sin tarjeta.","applicationCategory":"BusinessApplication","operatingSystem":"Android, iOS, Web","inLanguage":"es-CL","offers":{"@type":"Offer","price":"0","priceCurrency":"CLP"},"publisher":{"@type":"Organization","name":"CodeFix"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Mi cliente tiene que instalar algo?","acceptedAnswer":{"@type":"Answer","text":"No. Le llega un link y ahí ve el estado de su bici."}},{"@type":"Question","name":"¿A quién le llega el abono?","acceptedAnswer":{"@type":"Answer","text":"A ti, directo. El cliente sube su comprobante y tú lo revisas."}},{"@type":"Question","name":"¿Qué pasa si no pago Premium?","acceptedAnswer":{"@type":"Answer","text":"Sigues en el plan gratis. Tus órdenes y clientes no se borran."}}]}]}</script>
+<!-- <<< CFX buscadores -->
 </head>
 <body>
 <!-- >>> CFX portada (no editar aquí: nucleo/portada.py con sincronizar.py) -->
@@ -155,7 +169,7 @@
 <div class="pro"><h3>Premium</h3><div class="pre" data-cfxp="mes">$2.990/mes</div><small data-cfxp="ano">o $29.900 al año</small><small data-cfxp="ini"></small><ul><li>Reservas online casi ilimitadas</li><li>Hasta 10 personas con su propia cuenta</li><li>Recordatorios de mantención</li><li>Estadísticas de ingresos y servicios</li><li>Apareces primero en el directorio</li></ul></div></div></section>
 <section class="preg"><h2>Preguntas</h2><div><details><summary>¿Mi cliente tiene que instalar algo?</summary><p>No. Le llega un link y ahí ve el estado de su bici.</p></details><details><summary>¿A quién le llega el abono?</summary><p>A ti, directo. El cliente sube su comprobante y tú lo revisas.</p></details><details><summary>¿Qué pasa si no pago Premium?</summary><p>Sigues en el plan gratis. Tus órdenes y clientes no se borran.</p></details></div></section>
 <section class="fin"><h2>La próxima bici, sin cuaderno</h2><a class="cb" href="n/#taller" data-cfxp="crear">Crear mi taller gratis</a></section>
-<p class="pf"><a href="legal/">Términos y privacidad</a><br>© CodeFix, Chile</p>
+<p class="pf"><a href="legal/">Términos y privacidad</a><br>Más apps de CodeFix: <a href="https://billetera.codefixservice.workers.dev/">Billetera</a> <a href="https://reservaki.codefixservice.workers.dev/">Reservaki</a> <a href="https://despegapyme.codefixservice.workers.dev/">Despega Pyme</a> <a href="https://estacionamiento.codefixservice.workers.dev/">Estaciona</a><br>© CodeFix, Chile</p>
 <div class="fijo"><a class="cb p" href="n/#taller" data-cfxp="crear">Crear mi taller gratis</a></div>
 </div>
 <script data-cfxp>
@@ -245,7 +259,7 @@
   const ver = (id) => ['vEntrar', 'vOlvide', 'vNueva'].forEach((v) => $(v).classList.toggle('hidden', v !== id));
   App.cargarPublica().then((p) => {
     App.colorApp();
-    if (p.textos.app_nombre) { $('nombreApp').textContent = p.textos.app_nombre; document.title = p.textos.app_nombre; document.querySelectorAll('[data-app]').forEach((x) => { x.textContent = p.textos.app_nombre; }); }
+    if (p.textos.app_nombre) { $('nombreApp').textContent = p.textos.app_nombre; CFX_PORTADA.alEntrar(() => { document.title = p.textos.app_nombre; }); document.querySelectorAll('[data-app]').forEach((x) => { x.textContent = p.textos.app_nombre; }); }
     if (p.textos.app_lema) $('lema').textContent = p.textos.app_lema;
   });
   App.pie();
