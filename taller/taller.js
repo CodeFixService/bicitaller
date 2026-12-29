@@ -1350,7 +1350,7 @@
   // Plan: precios y pago comunes a las 6 apps (núcleo: cfx_pago_estado y pagos.js; se editan en el Centro de Mando → Pagos).
   // G59 🧩 Tienda de módulos del taller (núcleo: modulos.js). Premium paga -20 %; los módulos no vienen en Premium.
   function verModulos() {
-    body().innerHTML = '<div class="card"><p class="sub" style="margin-top:0">Elige un combo o suma solo lo que tu taller necesita. Toca ▶️ Ver demo para ver cómo funciona.</p><div id="modZona"></div></div>';
+    body().innerHTML = '<div class="card"><p class="sub" style="margin-top:0">Suma solo lo que tu taller necesita. Toca ▶️ Ver demo para ver cómo funciona.</p><div id="modZona"></div></div>';
     window.CFX_MODULOS_TIENDA.montar($('modZona'), { rpc, alCambiar: recargar }).cargar();
   }
 
@@ -2350,6 +2350,8 @@
     };
   }
   function bloqueadoPremium(t, d, mod) {
+    if (mod && P.solo_limites && P.dueno) return modOfrecer(mod, t, esc(d));  // G233: es un módulo, ya no viene con Premium
+    if (mod && P.solo_limites) return '<div class="card"><h2>' + t + ' <span class="pill pro">🧩 MÓDULO</span></h2><p class="muted">' + esc(d) + '</p><p class="sub">Pídele al dueño del taller que lo active.</p></div>';
     return '<div class="card plan premium"><h2>' + t + ' <span class="pill pro">PREMIUM</span></h2><p class="muted">' + esc(d) + '</p><div class="btns">' +
       (P.dueno ? '<button class="gold" onclick="location.hash=\'plan\'">⭐ Activar Premium</button>' +
         (mod && P.venta ? '<button class="alt" type="button" data-sin-atras data-ofrecer="' + mod + '">🧩 O activa solo esta función</button>' : '')
