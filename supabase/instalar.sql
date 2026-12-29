@@ -425,7 +425,11 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Ese correo ya tiene cuenta');
   end if;
   if p_rol = 'taller' then
-    if not admin then return jsonb_build_object('ok', false, 'error', 'Solo el administrador crea talleres'); end if;
+    -- G234: el socio también crea talleres (CM → ＋ Nuevo negocio); queda guardado quién lo creó (created_by).
+    if not admin and c.rol <> 'socio' then return jsonb_build_object('ok', false, 'error', 'Solo el administrador crea talleres'); end if;
+    if c.rol = 'socio' and (select count(*) from public.perfiles where created_by = c.id and created_at > now() - interval '1 day') >= 30 then
+      return jsonb_build_object('ok', false, 'error', 'Máximo 30 talleres nuevos por día');
+    end if;
     if trim(coalesce(p_taller_nombre, '')) = '' then return jsonb_build_object('ok', false, 'error', 'Escribe el nombre del taller'); end if;
     insert into public.invitaciones (email, rol, nombre, telefono, taller_nombre, created_by)
     values (em, 'taller', trim(p_nombre), trim(coalesce(p_telefono, '')), trim(p_taller_nombre), c.id)
