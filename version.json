@@ -1,6 +1,7 @@
 {
-  "version": "3.140",
-  "bd": "3.17",
+  "version": "3.141",
+  "bd": "3.18",
   "funcion": "2.6",
-  "notas": "🔎 El buscador entiende como hablas (me deben, cuadrar, modo oscuro), aunque te equivoques en una letra. · 🚪 Portada nueva: se entiende al tiro qué hace la app y se ve bien en teléfono y computador. · 🆕 Lo que activas dice Nuevo 7 días en ☰ Más, y si compras un módulo a precio de lanzamiento lo conservas mientras pagues a tiempo. · 🎨 Todo cuadradito: botones y tarjetas parejos, montos enteros y letra más fácil de leer. · 🚀 Más velocidad: la app abre casi al tiro cuando ya la usaste, y se actualiza con un toque cuando hay versión nueva. · 🔎 Revisión completa: abre sin internet con lo guardado, no se borra lo que estás escribiendo en una orden, y las ventas y repuestos quedan una sola vez."
+  "notas": "🔔 Menos avisos y mejor elegidos: máximo 3 al día, y en ☰ Más → 📣 Promos y novedades los apagas (los de tus pagos siempre llegan). · 🔜 En Módulos ves lo que viene, con su demo, y puedes tocar Avísame cuando salga. · 💳 Al pagar ves el precio exacto, y si el pago automático falla tienes 7 días para arreglarlo sin perder el módulo. · 🔕 Tus clientes pueden silenciar las promos de un negocio, sin apagar las demás. · 🔎 El buscador entiende como hablas (me deben, cuadrar, modo oscuro), aunque te equivoques en una letra. · 🚪 Portada nueva: se entiende al tiro qué hace la app y se ve bien en teléfono y computador.",
+  "novedades": [{"t": "Tú decides qué avisos te llegan", "d": "Apaga las promos cuando quieras en ☰ Más → Promos y novedades. Los avisos de tus pagos siguen llegando.", "ico": "🔔", "link": "", "publico": "todos"}, {"t": "Mira lo que viene", "d": "En Módulos ves lo próximo con su demo y puedes pedir que te avisemos.", "ico": "🔜", "link": "", "publico": "negocios"}]
 }
