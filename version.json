@@ -1,6 +1,6 @@
 {
-  "version": "3.139",
-  "bd": "3.15",
+  "version": "3.140",
+  "bd": "3.17",
   "funcion": "2.6",
   "notas": "🔎 El buscador entiende como hablas (me deben, cuadrar, modo oscuro), aunque te equivoques en una letra. · 🚪 Portada nueva: se entiende al tiro qué hace la app y se ve bien en teléfono y computador. · 🆕 Lo que activas dice Nuevo 7 días en ☰ Más, y si compras un módulo a precio de lanzamiento lo conservas mientras pagues a tiempo. · 🎨 Todo cuadradito: botones y tarjetas parejos, montos enteros y letra más fácil de leer. · 🚀 Más velocidad: la app abre casi al tiro cuando ya la usaste, y se actualiza con un toque cuando hay versión nueva. · 🔎 Revisión completa: abre sin internet con lo guardado, no se borra lo que estás escribiendo en una orden, y las ventas y repuestos quedan una sola vez."
 }
